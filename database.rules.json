@@ -1,0 +1,18 @@
+{
+  "rules": {
+    "chat_rooms": {
+      "$roomId": {
+        ".read": "auth != null && data.child('metadata/participants/' + auth.uid).exists()",
+        "metadata": {
+          ".write": "auth != null && data.child('participants/' + auth.uid).exists()"
+        },
+        "messages": {
+          "$partition": {
+            ".read": "auth != null && root.child('chat_rooms').child($roomId).child('metadata/participants/' + auth.uid).exists()",
+            ".write": "auth != null && root.child('chat_rooms').child($roomId).child('metadata/participants/' + auth.uid).exists()"
+          }
+        }
+      }
+    }
+  }
+}

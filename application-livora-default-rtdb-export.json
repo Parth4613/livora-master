@@ -1,0 +1,59 @@
+{
+  "chat_rooms": {
+    "ViPklbIRfkMMnqQL850g6HzvX1t2_jiLknY3NisXgSdabtS4XFUeGLGb2": {
+      "messages": {
+        "-Oj-mnyB-tmdfZZ7eGq7": {
+          "content": "Hi",
+          "isRead": false,
+          "receiverId": "ViPklbIRfkMMnqQL850g6HzvX1t2",
+          "senderId": "jiLknY3NisXgSdabtS4XFUeGLGb2",
+          "timestamp": 1768466103109
+        }
+      },
+      "metadata": {
+        "lastMessage": "Hi",
+        "lastMessageId": "-Oj-mnyB-tmdfZZ7eGq7",
+        "lastMessageTime": 1768466103109,
+        "lastSenderId": "jiLknY3NisXgSdabtS4XFUeGLGb2",
+        "participants": {
+          "ViPklbIRfkMMnqQL850g6HzvX1t2": true,
+          "jiLknY3NisXgSdabtS4XFUeGLGb2": true
+        }
+      },
+      "participants": {
+        "ViPklbIRfkMMnqQL850g6HzvX1t2": true,
+        "jiLknY3NisXgSdabtS4XFUeGLGb2": true
+      }
+    }
+  },
+  "users": {
+    "EgN49i0ZWEPb5MrA8nNVX5uSGH42": {
+      "fcmToken": "dmX0_Qh3Tj2ySswpZKMZDY:APA91bHWGOQbHu9ciQz3iz48Ny4rKUbkfBSVGhc6QQGOvnfp-J3SXKIk7m0pUnK21YbbulD1ljg7-BzxKzvG8rblqyttjCyMpL-R4MYIu2rcQ0SQNb8f7Aw",
+      "lastTokenUpdate": 1754167002813
+    },
+    "HlkcWvFvLlUUeBEy3z9OpmuE9lu1": {
+      "fcmToken": "f6eeY25ARf-zhcLLegW47f:APA91bFJyth1kmvBrJzAsg2jbPPzjXT3cZYBdJ4bwtBE61Rqk_aevxbnj7pPJWAmv85GMwI45jslzcuIItOy8_f5UUsnwg3xNd7x4UhX4yoi95A77uv6S-E",
+      "lastTokenUpdate": 1751816312429
+    },
+    "ViPklbIRfkMMnqQL850g6HzvX1t2": {
+      "fcmToken": "dmX0_Qh3Tj2ySswpZKMZDY:APA91bHWGOQbHu9ciQz3iz48Ny4rKUbkfBSVGhc6QQGOvnfp-J3SXKIk7m0pUnK21YbbulD1ljg7-BzxKzvG8rblqyttjCyMpL-R4MYIu2rcQ0SQNb8f7Aw",
+      "lastTokenUpdate": 1754166989753
+    },
+    "WhoSry3aQ2csDQweT5QVvPrSoBA2": {
+      "fcmToken": "dIkMC7_ZSWmx9TB08WY8pB:APA91bFmrVJryO_zQTRrc6TqOyA-V9aVqHQR0bpJiBus-oeynVHZ2BtvlzPn388uLS2vfh3pIWnVGRqQw-bKTb0AJ04APvpIJqaqBMKDYIPi7oPBR-dNF8I",
+      "lastTokenUpdate": 1751615791064
+    },
+    "eOYw2nVHuAT1zUfJ42bSxlXuvq22": {
+      "fcmToken": "fYCNV94LR1OJN8WYNlA1oU:APA91bEdTx8Ev-N0KC2PuL_r8K8AW_00YDU6WimeiV-hBVdj3Z07en0ZYfi9akA_I6xZtIaMrEr1jS_vfi2oI6VUHxChqVVj0I9m8DpMOti4M0F912c3IsM",
+      "lastTokenUpdate": 1751616905275
+    },
+    "jiLknY3NisXgSdabtS4XFUeGLGb2": {
+      "fcmToken": "cLGupADGSJWlH6KQXr-6DW:APA91bEFquml8E6Jkb1lNXB-CUThvpc9RkGrPuwP-Ed5FLKNgkSHLSup7FG9RGDOn7rRhB5Rj-4ULF4hIPzLfFxagLJZCGEr1X8MBDjDXEWRKZnoBNOxkWc",
+      "lastTokenUpdate": 1751977496047
+    },
+    "qZ4lC50nGUQIf3VRz2q0T4DUBdo2": {
+      "fcmToken": "fzZbbUIeSUyxlJBr4mmzvh:APA91bEESmbs8JnIqjRdoLEqX5nFXeCaJ0_vIehlxy3EnC9DTrgjoRH-gVtzUJCu5G0Q3YeoQhDrwpaOOXgz3Jldxconkw51mW_OpObEgssFqVxJ16-S5sQ",
+      "lastTokenUpdate": 1751554767355
+    }
+  }
+}

@@ -1,0 +1,7 @@
+Razorpay API Keys Backup
+------------------------
+
+Key ID: rzp_test_RtWUvPqkY27jHI
+Key Secret: qYUA9ZtCMtrx4Z3pUPQYu3i3
+
+(Backup created during removal of Razorpay integration)
