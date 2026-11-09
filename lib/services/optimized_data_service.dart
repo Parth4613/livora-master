@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'dart:async';
 import 'bundle_service.dart';
 
@@ -51,10 +52,7 @@ class OptimizedDataService {
         hasMore: cached.data.length >= pageSize,
         lastDocument:
             cached.lastDocumentId != null
-                ? await _getDocumentById(
-                  'room_listings',
-                  cached.lastDocumentId!,
-                )
+                ? await _getDocumentById('listings', cached.lastDocumentId!)
                 : null,
       );
     }
@@ -67,7 +65,7 @@ class OptimizedDataService {
         );
 
         if (bundleData.isNotEmpty) {
-          print('Loaded ${bundleData.length} rooms from bundle');
+          debugPrint('Loaded ${bundleData.length} rooms from bundle');
           _saveToCache(cacheKey, bundleData, bundleData.last['id']);
           return PaginatedResult(
             data: bundleData,
@@ -76,7 +74,7 @@ class OptimizedDataService {
           );
         }
       } catch (e) {
-        print('Bundle service failed, falling back to direct query: $e');
+        debugPrint('Bundle service failed, falling back to direct query: $e');
       }
     }
 
@@ -144,7 +142,7 @@ class OptimizedDataService {
         lastDocument: nextLastDocument,
       );
     } catch (e) {
-      print('Error fetching rooms: $e');
+      debugPrint('Error fetching rooms: $e');
       // Return empty result with error flag instead of throwing
       return PaginatedResult(
         data: [],
@@ -173,10 +171,7 @@ class OptimizedDataService {
         hasMore: cached.data.length >= pageSize,
         lastDocument:
             cached.lastDocumentId != null
-                ? await _getDocumentById(
-                  'hostel_listings',
-                  cached.lastDocumentId!,
-                )
+                ? await _getDocumentById('listings', cached.lastDocumentId!)
                 : null,
       );
     }
@@ -189,7 +184,7 @@ class OptimizedDataService {
         );
 
         if (bundleData.isNotEmpty) {
-          print('Loaded ${bundleData.length} hostels from bundle');
+          debugPrint('Loaded ${bundleData.length} hostels from bundle');
           _saveToCache(cacheKey, bundleData, bundleData.last['key']);
           return PaginatedResult(
             data: bundleData,
@@ -198,7 +193,7 @@ class OptimizedDataService {
           );
         }
       } catch (e) {
-        print('Bundle service failed for hostels: $e');
+        debugPrint('Bundle service failed for hostels: $e');
       }
     }
 
@@ -246,7 +241,7 @@ class OptimizedDataService {
         lastDocument: nextLastDocument,
       );
     } catch (e) {
-      print('Error fetching hostels: $e');
+      debugPrint('Error fetching hostels: $e');
       rethrow;
     }
   }
@@ -267,10 +262,7 @@ class OptimizedDataService {
         hasMore: cached.data.length >= pageSize,
         lastDocument:
             cached.lastDocumentId != null
-                ? await _getDocumentById(
-                  'service_listings',
-                  cached.lastDocumentId!,
-                )
+                ? await _getDocumentById('listings', cached.lastDocumentId!)
                 : null,
       );
     }
@@ -283,7 +275,7 @@ class OptimizedDataService {
         );
 
         if (bundleData.isNotEmpty) {
-          print('Loaded ${bundleData.length} services from bundle');
+          debugPrint('Loaded ${bundleData.length} services from bundle');
           _saveToCache(cacheKey, bundleData, bundleData.last['key']);
           return PaginatedResult(
             data: bundleData,
@@ -292,7 +284,7 @@ class OptimizedDataService {
           );
         }
       } catch (e) {
-        print('Bundle service failed for services: $e');
+        debugPrint('Bundle service failed for services: $e');
       }
     }
 
@@ -340,7 +332,7 @@ class OptimizedDataService {
         lastDocument: nextLastDocument,
       );
     } catch (e) {
-      print('Error fetching services: $e');
+      debugPrint('Error fetching services: $e');
       rethrow;
     }
   }
@@ -361,7 +353,7 @@ class OptimizedDataService {
         hasMore: cached.data.length >= pageSize,
         lastDocument:
             cached.lastDocumentId != null
-                ? await _getDocumentById('roomRequests', cached.lastDocumentId!)
+                ? await _getDocumentById('listings', cached.lastDocumentId!)
                 : null,
       );
     }
@@ -374,7 +366,7 @@ class OptimizedDataService {
         );
 
         if (bundleData.isNotEmpty) {
-          print('Loaded ${bundleData.length} flatmates from bundle');
+          debugPrint('Loaded ${bundleData.length} flatmates from bundle');
           _saveToCache(cacheKey, bundleData, bundleData.last['key']);
           return PaginatedResult(
             data: bundleData,
@@ -383,7 +375,7 @@ class OptimizedDataService {
           );
         }
       } catch (e) {
-        print('Bundle service failed for flatmates: $e');
+        debugPrint('Bundle service failed for flatmates: $e');
       }
     }
 
@@ -425,7 +417,7 @@ class OptimizedDataService {
         lastDocument: nextLastDocument,
       );
     } catch (e) {
-      print('Error fetching flatmates: $e');
+      debugPrint('Error fetching flatmates: $e');
       rethrow;
     }
   }
@@ -444,11 +436,6 @@ class OptimizedDataService {
   }
 
   // Private helper methods
-
-  Query _applyPriceFilter(Query query, String priceRange) {
-    // Deprecated: now handled by minRent/maxRent numeric filters
-    return query;
-  }
 
   String? _extractHostelImageUrl(dynamic uploadedPhotos) {
     if (uploadedPhotos is List && uploadedPhotos.isNotEmpty) {
@@ -527,7 +514,7 @@ class OptimizedDataService {
     try {
       return await _firestore.collection(collection).doc(id).get();
     } catch (e) {
-      print('Error getting document by ID: $e');
+      debugPrint('Error getting document by ID: $e');
       return null;
     }
   }

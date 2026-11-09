@@ -11,12 +11,13 @@ import '../api/map_location_picker.dart';
 import 'location_autocomplete_field.dart';
 import 'validation_widgets.dart';
 import '../utils/user_utils.dart';
-import '../utils/validation_helper.dart';
 import '../services/rate_limit_service.dart';
 
 import 'package:buddy/screens/payment/payment_success_page.dart';
 import 'package:buddy/screens/payment/payment_failed_page.dart';
 import 'package:buddy/services/payment_service.dart';
+import 'package:buddy/widgets/common/plan_selection_card.dart';
+import 'package:buddy/widgets/common/form_step_header.dart';
 
 class ListHostelForm extends StatefulWidget {
   const ListHostelForm({super.key});
@@ -37,8 +38,6 @@ class _ListHostelFormState extends State<ListHostelForm>
   late Animation<double> _progressAnimation;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fabAnimation;
-  final bool _isNavigating = false;
-  final bool _isPageChanging = false;
 
   int _currentStep = 0;
   final int _totalSteps = 6;
@@ -387,7 +386,7 @@ class _ListHostelFormState extends State<ListHostelForm>
   Future<void> _submitForm() async {
     // Prevent double submission
     if (_isSubmitting) {
-      print('Submission already in progress, ignoring duplicate click');
+      debugPrint('Submission already in progress, ignoring duplicate click');
       return;
     }
 
@@ -417,7 +416,7 @@ class _ListHostelFormState extends State<ListHostelForm>
         return;
       }
     } catch (e) {
-      print('Rate limit check error: $e');
+      debugPrint('Rate limit check error: $e');
       // Continue - fail open
     }
 
@@ -451,23 +450,7 @@ class _ListHostelFormState extends State<ListHostelForm>
       final userId = user.uid;
 
       // Plan expiry logic
-      Duration planDuration;
-      switch (_selectedPlan) {
-        case '1Day':
-          planDuration = const Duration(days: 1);
-          break;
-        case '7Day':
-          planDuration = const Duration(days: 7);
-          break;
-        case '15Day':
-          planDuration = const Duration(days: 15);
-          break;
-        case '1Month':
-          planDuration = const Duration(days: 30);
-          break;
-        default:
-          planDuration = const Duration(days: 1);
-      }
+      final planDuration = getPlanDuration(_selectedPlan);
       final now = DateTime.now();
       final expiryDate = now.add(planDuration);
 
@@ -478,12 +461,24 @@ class _ListHostelFormState extends State<ListHostelForm>
           _sharePhoneNumber ? _phoneController.text.trim() : '';
 
       final data = {
+        'userId': userId,
         'uid': userId,
         'type': 'hostel', // Add type for map search filtering
-        'title': _titleController.text,
+        'title':
+            _titleController.text.isNotEmpty
+                ? _titleController.text
+                : 'Hostel/PG Accommodation',
+        'location':
+            _addressController.text.isNotEmpty
+                ? _addressController.text
+                : 'Address Not Provided',
         'hostelType': _hostelType,
         'hostelFor': _hostelFor,
         'startingAt':
+            _startingPriceController.text.isNotEmpty
+                ? int.parse(_startingPriceController.text)
+                : 0,
+        'rent':
             _startingPriceController.text.isNotEmpty
                 ? int.parse(_startingPriceController.text)
                 : 0,
@@ -503,7 +498,10 @@ class _ListHostelFormState extends State<ListHostelForm>
         'minimumStay': _minimumStay,
         'bookingMode': _bookingMode,
         'uploadedPhotos': _uploadedPhotos,
-        'description': _descriptionController.text,
+        'description':
+            _descriptionController.text.isNotEmpty
+                ? _descriptionController.text
+                : 'Hostel/PG description provided.',
         'offers': _offersController.text,
         'specialFeatures': _specialFeaturesController.text,
         'createdAt': FieldValue.serverTimestamp(),
@@ -527,23 +525,20 @@ class _ListHostelFormState extends State<ListHostelForm>
         listingId: newHostelDocId,
         type: 'hostel',
         onPaymentGatewaySuccess: () async {
-          // Upload Data to Firestore ONLY after payment succeeds at gateway
-          await FirebaseFirestore.instance
-              .collection('listings')
-              .doc(newHostelDocId)
-              .set(data);
-
           final geo = GeoFlutterFire();
           if (_pickedLocation != null) {
             final geoPoint = geo.point(
               latitude: _pickedLocation!.latitude,
               longitude: _pickedLocation!.longitude,
             );
-            await FirebaseFirestore.instance
-                .collection('listings')
-                .doc(newHostelDocId)
-                .set({'position': geoPoint.data}, SetOptions(merge: true));
+            data['position'] = geoPoint.data;
           }
+
+          // Upload Data to Firestore ONLY after payment succeeds at gateway
+          await FirebaseFirestore.instance
+              .collection('listings')
+              .doc(newHostelDocId)
+              .set(data);
         },
         onSuccess: (paymentId) {
           if (mounted) {
@@ -1119,203 +1114,21 @@ class _ListHostelFormState extends State<ListHostelForm>
     required bool isSelected,
     required VoidCallback onSelect,
   }) {
-    String duration = planName;
-    bool hasDiscount = discountedPrice > 0 && discountedPrice < actualPrice;
-    String formattedActual = '₹${actualPrice.toStringAsFixed(0)}';
-    String formattedDiscounted =
-        hasDiscount ? '₹${discountedPrice.toStringAsFixed(0)}' : '';
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 600),
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Transform.scale(
-          scale: 0.8 + (0.2 * value),
-          child: Opacity(
-            opacity: value,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onSelect,
-                borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-                  decoration: BoxDecoration(
-                    color:
-                        isSelected
-                            ? BuddyTheme.primaryColor.withOpacity(0.1)
-                            : cardColor,
-                    borderRadius: BorderRadius.circular(
-                      BuddyTheme.borderRadiusMd,
-                    ),
-                    border: Border.all(
-                      color:
-                          isSelected
-                              ? BuddyTheme.primaryColor
-                              : Colors.grey.withOpacity(0.3),
-                      width: isSelected ? 2 : 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.access_time,
-                        color:
-                            isSelected ? BuddyTheme.primaryColor : Colors.grey,
-                      ),
-                      const SizedBox(width: BuddyTheme.spacingMd),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              duration,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color:
-                                    isSelected
-                                        ? BuddyTheme.primaryColor
-                                        : textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Keep your listing active',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (hasDiscount) ...[
-                        Text(
-                          formattedDiscounted,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: BuddyTheme.successColor,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          formattedActual,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: Colors.red,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ] else ...[
-                        Text(
-                          formattedActual,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color:
-                                isSelected
-                                    ? BuddyTheme.primaryColor
-                                    : textPrimary,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    return PlanSelectionCard(
+      planName: planName,
+      actualPrice: actualPrice,
+      discountedPrice: discountedPrice,
+      isSelected: isSelected,
+      onSelect: onSelect,
     );
   }
 
   Widget _buildPlanInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            BuddyTheme.primaryColor.withOpacity(0.1),
-            BuddyTheme.primaryColor.withOpacity(0.05),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-        border: Border.all(color: BuddyTheme.primaryColor.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline, color: BuddyTheme.primaryColor),
-              const SizedBox(width: BuddyTheme.spacingSm),
-              Text(
-                'Plan Benefits',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: BuddyTheme.primaryColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: BuddyTheme.spacingSm),
-          Text(
-            '• Your listing will be active for the selected duration\n'
-            '• Featured placement in search results\n'
-            '• Email notifications for interested users\n'
-            '• Option to extend duration later',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: BuddyTheme.textSecondaryColor,
-            ),
-          ),
-        ],
-      ),
-    );
+    return const PlanInfoCard();
   }
 
   Widget _buildStepHeader(String title, String subtitle) {
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 500),
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Transform.scale(
-          scale: 0.8 + (0.2 * value),
-          child: Opacity(
-            opacity: value,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: textPrimary,
-                  ),
-                ),
-                const SizedBox(height: BuddyTheme.spacingXs),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    return FormStepHeader(title: title, subtitle: subtitle);
   }
 
   Widget _buildAnimatedTextField({

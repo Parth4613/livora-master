@@ -21,7 +21,8 @@ class NotificationPermissionHandler extends StatefulWidget {
 }
 
 class _NotificationPermissionHandlerState
-    extends State<NotificationPermissionHandler> with WidgetsBindingObserver {
+    extends State<NotificationPermissionHandler>
+    with WidgetsBindingObserver {
   final _notificationService = NotificationSettingsService();
   late Future<void> _initializationFuture;
 
@@ -90,22 +91,24 @@ class _NotificationPermissionHandlerState
     }
   }
 
-  Future<void> _showNotificationPermissionDialog(
-      {bool isFirstLaunch = false}) async {
+  Future<void> _showNotificationPermissionDialog({
+    bool isFirstLaunch = false,
+  }) async {
     if (!mounted) return;
 
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (context) => NotificationPermissionDialog(
-        isFirstLaunch: isFirstLaunch,
-        onPermissionGranted: () {
-          debugPrint('User granted notification permission');
-        },
-        onPermissionDenied: () {
-          debugPrint('User denied notification permission');
-        },
-      ),
+      builder:
+          (context) => NotificationPermissionDialog(
+            isFirstLaunch: isFirstLaunch,
+            onPermissionGranted: () {
+              debugPrint('User granted notification permission');
+            },
+            onPermissionDenied: () {
+              debugPrint('User denied notification permission');
+            },
+          ),
     );
 
     await _notificationService.markNotificationPermissionAsked();
@@ -117,11 +120,12 @@ class _NotificationPermissionHandlerState
     await showDialog(
       context: context,
       barrierDismissible: true,
-      builder: (context) => NotificationDisabledReminderDialog(
-        onEnable: () {
-          debugPrint('User enabled notifications from reminder');
-        },
-      ),
+      builder:
+          (context) => NotificationDisabledReminderDialog(
+            onEnable: () {
+              debugPrint('User enabled notifications from reminder');
+            },
+          ),
     );
   }
 

@@ -4,10 +4,12 @@ class GoogleProfileCompletionPage extends StatefulWidget {
   const GoogleProfileCompletionPage({super.key});
 
   @override
-  _GoogleProfileCompletionPageState createState() => _GoogleProfileCompletionPageState();
+  _GoogleProfileCompletionPageState createState() =>
+      _GoogleProfileCompletionPageState();
 }
 
-class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPage> {
+class _GoogleProfileCompletionPageState
+    extends State<GoogleProfileCompletionPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
@@ -16,16 +18,22 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color primaryColor = isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
+    final Color primaryColor =
+        isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
     final Color cardColor = isDark ? const Color(0xFF23272A) : Colors.white;
-    final Color borderColor = isDark ? const Color(0xFF23272A) : const Color(0xFFE0E0E0);
+    final Color borderColor =
+        isDark ? const Color(0xFF23272A) : const Color(0xFFE0E0E0);
     final Color textColor = isDark ? Colors.white : const Color(0xFF1E3A8A);
     final Color subtitleColor = isDark ? Colors.white70 : Colors.black54;
-    final Color shadowColor = isDark ? const Color(0xFF2C3E50).withOpacity(0.3) : const Color(0xFF4A90E2).withOpacity(0.3);
+    final Color shadowColor =
+        isDark
+            ? const Color(0xFF2C3E50).withOpacity(0.3)
+            : const Color(0xFF4A90E2).withOpacity(0.3);
     final Color hintColor = isDark ? Colors.white38 : Colors.black38;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF181A20) : const Color(0xFFF5F6FA),
+      backgroundColor:
+          isDark ? const Color(0xFF181A20) : const Color(0xFFF5F6FA),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -33,10 +41,7 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
         iconTheme: IconThemeData(color: textColor),
         title: Text(
           'Complete Profile',
-          style: TextStyle(
-            color: textColor,
-            fontWeight: FontWeight.w600,
-          ),
+          style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
         ),
       ),
       body: SingleChildScrollView(
@@ -46,11 +51,7 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
             const SizedBox(height: 24),
             SizedBox(
               height: 140,
-              child: Icon(
-                Icons.person_outline,
-                size: 90,
-                color: primaryColor,
-              ),
+              child: Icon(Icons.person_outline, size: 90, color: primaryColor),
             ),
             const SizedBox(height: 24),
             Text(
@@ -65,11 +66,7 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
             Text(
               'Please enter your full name and mobile number to complete your profile setup',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                color: subtitleColor,
-                height: 1.5,
-              ),
+              style: TextStyle(fontSize: 15, color: subtitleColor, height: 1.5),
             ),
             const SizedBox(height: 28),
             Form(
@@ -80,10 +77,7 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
                     decoration: BoxDecoration(
                       color: cardColor,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: borderColor,
-                        width: 1,
-                      ),
+                      border: Border.all(color: borderColor, width: 1),
                       boxShadow: [
                         BoxShadow(
                           color: shadowColor,
@@ -102,9 +96,16 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
                         hintStyle: TextStyle(color: hintColor),
                         prefixIcon: Icon(Icons.person, color: primaryColor),
                         border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
                       ),
-                      validator: (value) => value == null || value.trim().isEmpty ? 'Enter your full name' : null,
+                      validator:
+                          (value) =>
+                              value == null || value.trim().isEmpty
+                                  ? 'Enter your full name'
+                                  : null,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -112,10 +113,7 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
                     decoration: BoxDecoration(
                       color: cardColor,
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: borderColor,
-                        width: 1,
-                      ),
+                      border: Border.all(color: borderColor, width: 1),
                       boxShadow: [
                         BoxShadow(
                           color: shadowColor,
@@ -133,9 +131,16 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
                         hintStyle: TextStyle(color: hintColor),
                         prefixIcon: Icon(Icons.phone, color: primaryColor),
                         border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 16,
+                        ),
                       ),
-                      validator: (value) => value == null || value.trim().isEmpty ? 'Enter your mobile number' : null,
+                      validator:
+                          (value) =>
+                              value == null || value.trim().isEmpty
+                                  ? 'Enter your mobile number'
+                                  : null,
                     ),
                   ),
                 ],
@@ -157,18 +162,21 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
                 ],
               ),
               child: ElevatedButton(
-                onPressed: _isLoading
-                    ? null
-                    : () async {
-                        if (_formKey.currentState?.validate() ?? false) {
-                          setState(() => _isLoading = true);
-                          await Future.delayed(const Duration(milliseconds: 500));
-                          Navigator.of(context).pop({
-                            'username': _nameController.text.trim(),
-                            'phone': _phoneController.text.trim(),
-                          });
-                        }
-                      },
+                onPressed:
+                    _isLoading
+                        ? null
+                        : () async {
+                          if (_formKey.currentState?.validate() ?? false) {
+                            setState(() => _isLoading = true);
+                            await Future.delayed(
+                              const Duration(milliseconds: 500),
+                            );
+                            Navigator.of(context).pop({
+                              'username': _nameController.text.trim(),
+                              'phone': _phoneController.text.trim(),
+                            });
+                          }
+                        },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.transparent,
                   foregroundColor: Colors.white,
@@ -178,15 +186,20 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                child: _isLoading
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text(
-                        'Complete Registration',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                child:
+                    _isLoading
+                        ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                        : const Text(
+                          'Complete Registration',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
               ),
             ),
           ],
@@ -194,4 +207,4 @@ class _GoogleProfileCompletionPageState extends State<GoogleProfileCompletionPag
       ),
     );
   }
-} 
+}

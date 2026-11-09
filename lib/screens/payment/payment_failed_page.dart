@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 class PaymentFailedPage extends StatelessWidget {
   final VoidCallback onContinue;
 
-  const PaymentFailedPage({
-    super.key,
-    required this.onContinue,
-  });
+  const PaymentFailedPage({super.key, required this.onContinue});
 
   @override
   Widget build(BuildContext context) {
@@ -26,11 +23,7 @@ class PaymentFailedPage extends StatelessWidget {
                   shape: BoxShape.circle,
                   color: Colors.red.withOpacity(0.1),
                 ),
-                child: const Icon(
-                  Icons.close,
-                  size: 60,
-                  color: Colors.red,
-                ),
+                child: const Icon(Icons.close, size: 60, color: Colors.red),
               ),
               const SizedBox(height: 32),
 
@@ -60,10 +53,7 @@ class PaymentFailedPage extends StatelessWidget {
                   ),
                   child: const Text(
                     'Continue',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),

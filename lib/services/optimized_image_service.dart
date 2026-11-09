@@ -84,7 +84,7 @@ class OptimizedImageService {
           optimizedUrl = '${parts[0]}/upload/$transformation/${parts[1]}';
         }
       } catch (e) {
-        print('Error optimizing Cloudinary URL: $e');
+        debugPrint('Error optimizing Cloudinary URL: $e');
         // Fallback to original URL
       }
     }
@@ -252,7 +252,7 @@ class OptimizedImageService {
             context,
           );
         } catch (e) {
-          print('Failed to preload image: $e');
+          debugPrint('Failed to preload image: $e');
         }
       }
     }

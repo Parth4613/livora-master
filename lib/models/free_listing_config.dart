@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 
 /// Configuration for free tier listings
 class FreeListingConfig {
@@ -23,7 +24,7 @@ class FreeListingConfig {
       // User can only have one active free listing at a time
       return activeFreeListings.docs.isEmpty;
     } catch (e) {
-      print('Error checking free listing eligibility: $e');
+      debugPrint('Error checking free listing eligibility: $e');
       return false;
     }
   }

@@ -17,9 +17,11 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
   final PageController _pageController = PageController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _fullNameController = TextEditingController();
-  final List<TextEditingController> _otpControllers = 
-      List.generate(6, (index) => TextEditingController());
-  
+  final List<TextEditingController> _otpControllers = List.generate(
+    6,
+    (index) => TextEditingController(),
+  );
+
   final FirebaseAuth _auth = FirebaseAuth.instance;
   String _verificationId = '';
   bool _isLoading = false;
@@ -27,11 +29,11 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
   int _resendCooldown = 0;
   int _resendCount = 0;
   Timer? _resendTimer;
-    // ...existing code...
-  
+  // ...existing code...
+
   late AnimationController _slideController;
   late Animation<Offset> _slideAnimation;
-  
+
   int currentPage = 0;
   String phoneNumber = '';
   String fullName = '';
@@ -46,10 +48,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0),
       end: const Offset(-1, 0),
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeInOut,
-    ));
+    ).animate(
+      CurvedAnimation(parent: _slideController, curve: Curves.easeInOut),
+    );
   }
 
   @override
@@ -137,26 +138,39 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
         );
 
         // Sign in with credential
-        UserCredential userCredential = await _auth.signInWithCredential(credential);
-        
+        UserCredential userCredential = await _auth.signInWithCredential(
+          credential,
+        );
+
         // Check if user exists in Firestore and has both username and phone
-        DocumentSnapshot userDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(userCredential.user!.uid)
-            .get();
+        DocumentSnapshot userDoc =
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(userCredential.user!.uid)
+                .get();
 
         setState(() {
           _isLoading = false;
         });
 
         final userData = userDoc.data() as Map<String, dynamic>?;
-        final hasName = userData != null && userData['username'] != null && (userData['username'] as String).trim().isNotEmpty;
-        final hasPhone = userData != null && userData['phone'] != null && (userData['phone'] as String).trim().isNotEmpty;
+        final hasName =
+            userData != null &&
+            userData['username'] != null &&
+            (userData['username'] as String).trim().isNotEmpty;
+        final hasPhone =
+            userData != null &&
+            userData['phone'] != null &&
+            (userData['phone'] as String).trim().isNotEmpty;
 
         if (userDoc.exists && hasName && hasPhone) {
           // User already exists and profile is complete, redirect to homepage
           if (mounted) {
-            Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/home',
+              (route) => false,
+            );
           }
         } else {
           // New user or incomplete profile, continue to name input page
@@ -199,17 +213,22 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
       try {
         // Get current user
         final User? user = _auth.currentUser;
-        
+
         if (user != null) {
           // Update display name in Firebase Auth
           await user.updateDisplayName(fullName);
 
           // Store user data in Firestore
-          await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-            'username': fullName,
-            'phone': '+91$phoneNumber',
-            'createdAt': DateTime.now().toIso8601String(),
-          });
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .set({
+                'userId': user.uid,
+                'username': fullName,
+                'phone': '+91$phoneNumber',
+                'accountStatus': 'active',
+                'createdAt': DateTime.now().toIso8601String(),
+              }, SetOptions(merge: true));
 
           setState(() {
             _isLoading = false;
@@ -218,7 +237,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
           // Show success message
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('Welcome, $fullName! Registration completed successfully.'),
+              content: Text(
+                'Welcome, $fullName! Registration completed successfully.',
+              ),
               backgroundColor: isDark ? const Color(0xFF28A745) : Colors.green,
               duration: Duration(seconds: 3),
             ),
@@ -226,7 +247,11 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
 
           // Navigate to homepage and remove all previous routes
           if (mounted) {
-            Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false);
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              '/home',
+              (route) => false,
+            );
           }
         } else {
           throw Exception('User not found');
@@ -310,14 +335,24 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
             setState(() {
               _isLoading = false;
             });
-            showCustomSnackBar(context, e.message ?? 'Verification failed', backgroundColor: isDark ? const Color(0xFFE74C3C) : Colors.red, icon: Icons.error);
+            showCustomSnackBar(
+              context,
+              e.message ?? 'Verification failed',
+              backgroundColor: isDark ? const Color(0xFFE74C3C) : Colors.red,
+              icon: Icons.error,
+            );
           },
           codeSent: (String verificationId, int? resendToken) {
             setState(() {
               _verificationId = verificationId;
               _isLoading = false;
             });
-            showCustomSnackBar(context, 'OTP Resent', backgroundColor: primaryColor, icon: Icons.sms);
+            showCustomSnackBar(
+              context,
+              'OTP Resent',
+              backgroundColor: primaryColor,
+              icon: Icons.sms,
+            );
           },
           codeAutoRetrievalTimeout: (String verificationId) {
             setState(() {
@@ -330,13 +365,23 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
         setState(() {
           _isLoading = false;
         });
-        showCustomSnackBar(context, 'Error: ${e.toString()}', backgroundColor: isDark ? const Color(0xFFE74C3C) : Colors.red, icon: Icons.error);
+        showCustomSnackBar(
+          context,
+          'Error: ${e.toString()}',
+          backgroundColor: isDark ? const Color(0xFFE74C3C) : Colors.red,
+          icon: Icons.error,
+        );
       }
     }
   }
 
   // Custom SnackBar for consistent UI
-  void showCustomSnackBar(BuildContext context, String message, {Color? backgroundColor, IconData? icon}) {
+  void showCustomSnackBar(
+    BuildContext context,
+    String message, {
+    Color? backgroundColor,
+    IconData? icon,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -349,16 +394,19 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
             Expanded(
               child: Text(
                 message,
-                style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
         ),
-        backgroundColor: backgroundColor ?? (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2)),
+        backgroundColor:
+            backgroundColor ??
+            (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2)),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         elevation: 8,
         duration: const Duration(seconds: 3),
@@ -368,16 +416,25 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
 
   // Updated theme-aware colors to match login page
   bool get isDark => Theme.of(context).brightness == Brightness.dark;
-  
-  Color get backgroundColor => isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFF);
+
+  Color get backgroundColor =>
+      isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFF);
   Color get cardColor => isDark ? const Color(0xFF1E293B) : Colors.white;
   Color get textColor => isDark ? Colors.white : const Color(0xFF1E3A8A);
-  Color get subtitleColor => isDark ? Colors.white.withOpacity(0.9) : const Color(0xFF64748B);
-  Color get hintColor => isDark ? Colors.white.withOpacity(0.7) : const Color(0xFF64748B);
-  Color get borderColor => isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
-  Color get primaryColor => isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
-  Color get primaryGradientEnd => isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
-  Color get shadowColor => isDark ? const Color(0xFF2C3E50).withOpacity(0.3) : const Color(0xFF4A90E2).withOpacity(0.3);
+  Color get subtitleColor =>
+      isDark ? Colors.white.withOpacity(0.9) : const Color(0xFF64748B);
+  Color get hintColor =>
+      isDark ? Colors.white.withOpacity(0.7) : const Color(0xFF64748B);
+  Color get borderColor =>
+      isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+  Color get primaryColor =>
+      isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
+  Color get primaryGradientEnd =>
+      isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
+  Color get shadowColor =>
+      isDark
+          ? const Color(0xFF2C3E50).withOpacity(0.3)
+          : const Color(0xFF4A90E2).withOpacity(0.3);
 
   @override
   Widget build(BuildContext context) {
@@ -387,25 +444,25 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
         backgroundColor: Colors.transparent,
         elevation: 0,
         centerTitle: true,
-        systemOverlayStyle: isDark 
-          ? SystemUiOverlayStyle.light 
-          : SystemUiOverlayStyle.dark,
-        leading: currentPage > 0 
-            ? IconButton(
-                icon: Icon(
-                  Icons.arrow_back, 
-                  color: isDark ? Colors.white : const Color(0xFF1E3A8A),
-                ),
-                onPressed: _goBack,
-              )
-            : null,
+        systemOverlayStyle:
+            isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        leading:
+            currentPage > 0
+                ? IconButton(
+                  icon: Icon(
+                    Icons.arrow_back,
+                    color: isDark ? Colors.white : const Color(0xFF1E3A8A),
+                  ),
+                  onPressed: _goBack,
+                )
+                : null,
         title: Text(
-          currentPage == 0 ? 'Verification' : 
-          currentPage == 1 ? 'OTP Verification' : 'Complete Profile',
-          style: TextStyle(
-            color: textColor,
-            fontWeight: FontWeight.w600,
-          ),
+          currentPage == 0
+              ? 'Verification'
+              : currentPage == 1
+              ? 'OTP Verification'
+              : 'Complete Profile',
+          style: TextStyle(color: textColor, fontWeight: FontWeight.w600),
         ),
       ),
       body: Stack(
@@ -439,7 +496,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
       child: Column(
         children: [
           SizedBox(height: 60),
-          
+
           // Lottie Animation for Phone Input
           SizedBox(
             height: 200,
@@ -450,9 +507,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               animate: true,
             ),
           ),
-          
+
           SizedBox(height: 40),
-          
+
           Text(
             'Your Phone !',
             style: TextStyle(
@@ -461,30 +518,23 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               color: textColor,
             ),
           ),
-          
+
           SizedBox(height: 12),
-          
+
           Text(
             'We will send you an one time password\non this mobile number',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: subtitleColor,
-              height: 1.5,
-            ),
+            style: TextStyle(fontSize: 16, color: subtitleColor, height: 1.5),
           ),
-          
+
           SizedBox(height: 50),
-          
+
           // Phone Number Input
           Container(
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: borderColor,
-                width: 1,
-              ),
+              border: Border.all(color: borderColor, width: 1),
               boxShadow: [
                 BoxShadow(
                   color: shadowColor,
@@ -509,28 +559,24 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                       SizedBox(width: 8),
                       Text(
                         '+91',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: textColor,
-                        ),
+                        style: TextStyle(fontSize: 16, color: textColor),
                       ),
                       SizedBox(width: 8),
-                      Container(
-                        height: 20,
-                        width: 1,
-                        color: borderColor,
-                      ),
+                      Container(height: 20, width: 1, color: borderColor),
                     ],
                   ),
                 ),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
               ),
             ),
           ),
-          
+
           SizedBox(height: 40),
-          
+
           // Receive OTP Button
           Container(
             width: double.infinity,
@@ -557,22 +603,25 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: _isLoading
-                  ? SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        strokeWidth: 2,
+              child:
+                  _isLoading
+                      ? SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                          strokeWidth: 2,
+                        ),
+                      )
+                      : Text(
+                        'Receive OTP',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    )
-                  : Text(
-                      'Receive OTP',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
             ),
           ),
         ],
@@ -586,7 +635,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
       child: Column(
         children: [
           SizedBox(height: 60),
-          
+
           // Lottie Animation for OTP
           SizedBox(
             height: 200,
@@ -597,9 +646,9 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               animate: true,
             ),
           ),
-          
+
           SizedBox(height: 40),
-          
+
           Text(
             'OTP verification',
             style: TextStyle(
@@ -608,21 +657,17 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               color: textColor,
             ),
           ),
-          
+
           SizedBox(height: 12),
-          
+
           Text(
             'Enter OTP sent to +91 $phoneNumber',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: subtitleColor,
-              height: 1.5,
-            ),
+            style: TextStyle(fontSize: 16, color: subtitleColor, height: 1.5),
           ),
-          
+
           SizedBox(height: 50),
-          
+
           // OTP Input Fields - Updated with better backspace handling
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -633,10 +678,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: borderColor,
-                    width: 1,
-                  ),
+                  border: Border.all(color: borderColor, width: 1),
                   boxShadow: [
                     BoxShadow(
                       color: shadowColor,
@@ -650,9 +692,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
                   maxLength: 1,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -695,45 +735,43 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               );
             }),
           ),
-          
+
           SizedBox(height: 30),
-          
+
           // Resend OTP
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 "Didn't receive OTP? ",
-                style: TextStyle(
-                  color: subtitleColor,
-                  fontSize: 14,
-                ),
+                style: TextStyle(color: subtitleColor, fontSize: 14),
               ),
               GestureDetector(
                 onTap: (_isLoading || !_isResendAvailable) ? null : _resendOTP,
-                child: _isResendAvailable
-                    ? Text(
-                        'Resend',
-                        style: TextStyle(
-                          color: primaryColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
+                child:
+                    _isResendAvailable
+                        ? Text(
+                          'Resend',
+                          style: TextStyle(
+                            color: primaryColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                        : Text(
+                          'Resend in ${_resendCooldown}s',
+                          style: TextStyle(
+                            color: subtitleColor,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      )
-                    : Text(
-                        'Resend in ${_resendCooldown}s',
-                        style: TextStyle(
-                          color: subtitleColor,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
               ),
             ],
           ),
-          
+
           SizedBox(height: 20),
-          
+
           // Verify & Proceed Button
           Container(
             width: double.infinity,
@@ -760,22 +798,25 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: _isLoading
-                  ? SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        strokeWidth: 2,
+              child:
+                  _isLoading
+                      ? SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                          strokeWidth: 2,
+                        ),
+                      )
+                      : Text(
+                        'Verify & Proceed',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    )
-                  : Text(
-                      'Verify & Proceed',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
             ),
           ),
         ],
@@ -789,19 +830,15 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
       child: Column(
         children: [
           SizedBox(height: 60),
-          
+
           // User Profile Icon or Animation
           SizedBox(
             height: 200,
-            child: Icon(
-              Icons.person_outline,
-              size: 120,
-              color: primaryColor,
-            ),
+            child: Icon(Icons.person_outline, size: 120, color: primaryColor),
           ),
-          
+
           SizedBox(height: 40),
-          
+
           Text(
             'What\'s your name?',
             style: TextStyle(
@@ -810,30 +847,23 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               color: textColor,
             ),
           ),
-          
+
           SizedBox(height: 12),
-          
+
           Text(
             'Please enter your full name to complete\nyour profile setup',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: subtitleColor,
-              height: 1.5,
-            ),
+            style: TextStyle(fontSize: 16, color: subtitleColor, height: 1.5),
           ),
-          
+
           SizedBox(height: 50),
-          
+
           // Full Name Input
           Container(
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: borderColor,
-                width: 1,
-              ),
+              border: Border.all(color: borderColor, width: 1),
               boxShadow: [
                 BoxShadow(
                   color: shadowColor,
@@ -852,13 +882,16 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                 hintStyle: TextStyle(color: hintColor),
                 prefixIcon: Icon(Icons.person, color: primaryColor),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 16,
+                ),
               ),
             ),
           ),
-          
+
           SizedBox(height: 40),
-          
+
           // Continue Button
           Container(
             width: double.infinity,
@@ -885,22 +918,25 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: _isLoading
-                  ? SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        strokeWidth: 2,
+              child:
+                  _isLoading
+                      ? SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white,
+                          ),
+                          strokeWidth: 2,
+                        ),
+                      )
+                      : Text(
+                        'Complete Registration',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    )
-                  : Text(
-                      'Complete Registration',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
             ),
           ),
         ],
@@ -930,11 +966,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage>
               ),
             ],
           ),
-          child: Icon(
-            icon,
-            color: Colors.white,
-            size: 24,
-          ),
+          child: Icon(icon, color: Colors.white, size: 24),
         ),
         const SizedBox(height: 32),
         Text(

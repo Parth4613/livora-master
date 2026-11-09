@@ -26,18 +26,20 @@ class LocationAutocompleteField extends StatefulWidget {
   });
 
   @override
-  State<LocationAutocompleteField> createState() => _LocationAutocompleteFieldState();
+  State<LocationAutocompleteField> createState() =>
+      _LocationAutocompleteFieldState();
 }
 
 class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
-  final MapTilerAutocompleteService _autocompleteService = MapTilerAutocompleteService();
+  final MapTilerAutocompleteService _autocompleteService =
+      MapTilerAutocompleteService();
   final FocusNode _focusNode = FocusNode();
-  
+
   List<AutocompleteResult> _suggestions = [];
   bool _isLoading = false;
   bool _showSuggestions = false;
   String _errorMessage = '';
-  
+
   // Debounce timer for search
   Timer? _debounceTimer;
 
@@ -45,7 +47,7 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
   void initState() {
     super.initState();
     _focusNode.addListener(_onFocusChange);
-    
+
     // Set initial value if provided
     if (widget.initialValue != null && widget.initialValue!.isNotEmpty) {
       widget.controller.text = widget.initialValue!;
@@ -97,11 +99,11 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
     try {
       // Cancel previous timer
       _debounceTimer?.cancel();
-      
+
       // Set new timer for debouncing
       _debounceTimer = Timer(const Duration(milliseconds: 300), () async {
         final results = await _autocompleteService.searchPlaces(query);
-        
+
         if (mounted) {
           setState(() {
             _suggestions = results;
@@ -122,15 +124,21 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
   }
 
   void _onSuggestionSelected(AutocompleteResult result) {
-    print('[Autocomplete] Setting text to: \'${result.formattedAddress}\'');
+    debugPrint(
+      '[Autocomplete] Setting text to: \'${result.formattedAddress}\'',
+    );
     widget.controller.value = widget.controller.value.copyWith(
       text: result.formattedAddress,
-      selection: TextSelection.collapsed(offset: result.formattedAddress.length),
+      selection: TextSelection.collapsed(
+        offset: result.formattedAddress.length,
+      ),
       composing: TextRange.empty,
     );
     setState(() {}); // Force rebuild for web
     // Add debug print to confirm value
-    print('[Autocomplete] Controller value after set: \'${widget.controller.text}\'');
+    debugPrint(
+      '[Autocomplete] Controller value after set: \'${widget.controller.text}\'',
+    );
     widget.onLocationSelected?.call(result);
     setState(() {
       _showSuggestions = false;
@@ -160,9 +168,10 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
         // Main text field
         Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? const Color(0xFF23262F)
-                : const Color.fromARGB(255, 226, 227, 231),
+            color:
+                Theme.of(context).brightness == Brightness.dark
+                    ? const Color(0xFF23262F)
+                    : const Color.fromARGB(255, 226, 227, 231),
             borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
             boxShadow: [
               BoxShadow(
@@ -178,22 +187,24 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
             maxLines: widget.maxLines,
             onChanged: _onTextChanged,
             style: TextStyle(
-              color: Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black,
+              color:
+                  Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black,
             ),
             decoration: InputDecoration(
               labelText: widget.label,
               hintText: widget.hint,
               prefixIcon: Icon(widget.icon, color: BuddyTheme.primaryColor),
-              suffixIcon: _isLoading
-                  ? const Padding(
-                      padding: EdgeInsets.all(12.0),
-                      child: SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : null,
+              suffixIcon:
+                  _isLoading
+                      ? const Padding(
+                        padding: EdgeInsets.all(12.0),
+                        child: SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      )
+                      : null,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
                 borderSide: BorderSide.none,
@@ -203,7 +214,7 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
             ),
           ),
         ),
-        
+
         // Error message
         if (_errorMessage.isNotEmpty) ...[
           const SizedBox(height: 8),
@@ -212,16 +223,18 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
             style: const TextStyle(color: Colors.red, fontSize: 12),
           ),
         ],
-        
+
         // Suggestions dropdown
-        if (_showSuggestions && (_suggestions.isNotEmpty || widget.controller.text.isNotEmpty)) ...[
+        if (_showSuggestions &&
+            (_suggestions.isNotEmpty || widget.controller.text.isNotEmpty)) ...[
           const SizedBox(height: 8),
           Container(
             constraints: const BoxConstraints(maxHeight: 300),
             decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? const Color(0xFF23262F)
-                  : Colors.white,
+              color:
+                  Theme.of(context).brightness == Brightness.dark
+                      ? const Color(0xFF23262F)
+                      : Colors.white,
               borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
               boxShadow: [
                 BoxShadow(
@@ -234,7 +247,8 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
             child: ListView.builder(
               shrinkWrap: true,
               padding: EdgeInsets.zero,
-              itemCount: (_suggestions.isNotEmpty ? 1 : 0) + _suggestions.length,
+              itemCount:
+                  (_suggestions.isNotEmpty ? 1 : 0) + _suggestions.length,
               itemBuilder: (context, index) {
                 // First suggestion: user-typed text
                 if (index == 0 && widget.controller.text.isNotEmpty) {
@@ -269,19 +283,28 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
                           );
                         }
                       },
-                      borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
+                      borderRadius: BorderRadius.circular(
+                        BuddyTheme.borderRadiusMd,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
                         child: Row(
                           children: [
-                            Icon(Icons.edit_location_alt, color: BuddyTheme.primaryColor, size: 18),
+                            Icon(
+                              Icons.edit_location_alt,
+                              color: BuddyTheme.primaryColor,
+                              size: 18,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 'Use "$typedText"',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).textTheme.bodyLarge?.color,
+                                  color:
+                                      Theme.of(
+                                        context,
+                                      ).textTheme.bodyLarge?.color,
                                 ),
                               ),
                             ),
@@ -292,19 +315,25 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
                   );
                 }
                 // MapTiler suggestions
-                final suggestion = _suggestions[index - 1 + (widget.controller.text.isNotEmpty ? 0 : 1)];
-                final displayText = suggestion.formattedAddress.isNotEmpty
-                    ? suggestion.formattedAddress
-                    : (suggestion.name.isNotEmpty
-                        ? suggestion.name
-                        : (suggestion.address.isNotEmpty
-                            ? suggestion.address
-                            : 'Unknown place'));
+                final suggestion =
+                    _suggestions[index -
+                        1 +
+                        (widget.controller.text.isNotEmpty ? 0 : 1)];
+                final displayText =
+                    suggestion.formattedAddress.isNotEmpty
+                        ? suggestion.formattedAddress
+                        : (suggestion.name.isNotEmpty
+                            ? suggestion.name
+                            : (suggestion.address.isNotEmpty
+                                ? suggestion.address
+                                : 'Unknown place'));
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () => _onSuggestionSelected(suggestion),
-                    borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
+                    borderRadius: BorderRadius.circular(
+                      BuddyTheme.borderRadiusMd,
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: Column(
@@ -323,20 +352,26 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
                                   displayText,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w600,
-                                    color: Theme.of(context).textTheme.bodyLarge?.color,
+                                    color:
+                                        Theme.of(
+                                          context,
+                                        ).textTheme.bodyLarge?.color,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          if (suggestion.formattedAddress.isNotEmpty && 
-                              suggestion.formattedAddress != suggestion.name && suggestion.formattedAddress != displayText) ...[
+                          if (suggestion.formattedAddress.isNotEmpty &&
+                              suggestion.formattedAddress != suggestion.name &&
+                              suggestion.formattedAddress != displayText) ...[
                             const SizedBox(height: 4),
                             Text(
                               suggestion.formattedAddress,
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.7),
+                                color: Theme.of(
+                                  context,
+                                ).textTheme.bodyMedium?.color?.withOpacity(0.7),
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
@@ -354,4 +389,4 @@ class _LocationAutocompleteFieldState extends State<LocationAutocompleteField> {
       ],
     );
   }
-} 
+}

@@ -1,6 +1,7 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 
 /// User profile cache entry
 class _ProfileCacheEntry {
@@ -44,7 +45,7 @@ class UserRepository {
     final cached = _getFromCache(userId);
     if (cached != null) {
       _cacheHits++;
-      print('User profile cache hit for $userId');
+      debugPrint('User profile cache hit for $userId');
       return cached.data;
     }
 
@@ -64,7 +65,7 @@ class UserRepository {
 
       return data;
     } catch (e) {
-      print('Error fetching user data from Firestore: $e');
+      debugPrint('Error fetching user data from Firestore: $e');
       return null;
     }
   }
@@ -125,7 +126,7 @@ class UserRepository {
           }
         }
       } catch (e) {
-        print('Error fetching user profiles in batch: $e');
+        debugPrint('Error fetching user profiles in batch: $e');
       }
     }
 
@@ -139,7 +140,7 @@ class UserRepository {
       // Invalidate cache
       invalidateUser(userId);
     } catch (e) {
-      print('Error updating user data: $e');
+      debugPrint('Error updating user data: $e');
       rethrow;
     }
   }
@@ -182,7 +183,7 @@ class UserRepository {
             .set(DateTime.now().millisecondsSinceEpoch);
       }
     } catch (e) {
-      print('Error setting online status: $e');
+      debugPrint('Error setting online status: $e');
     }
   }
 
@@ -197,66 +198,159 @@ class UserRepository {
       }
       return null;
     } catch (e) {
-      print('Error fetching last seen: $e');
+      debugPrint('Error fetching last seen: $e');
       return null;
     }
   }
 
-  /// Search users by username
+  /// Search users by username — uses Firestore for scalable server-side search
   Future<List<Map<String, dynamic>>> searchUsers(String query) async {
     try {
-      final snapshot = await _database.child('users').get();
-      if (snapshot.value == null) return [];
+      if (query.trim().isEmpty) return [];
+
+      final queryLower = query.toLowerCase().trim();
+
+      // Use Firestore prefix search (scalable, server-side filtering)
+      final snapshot =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .where('username', isGreaterThanOrEqualTo: queryLower)
+              .where('username', isLessThan: '$queryLower\uf8ff')
+              .limit(20)
+              .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        return snapshot.docs.map((doc) {
+          final data = doc.data();
+          data['id'] = doc.id;
+          return data;
+        }).toList();
+      }
+
+      // Fallback: try RTDB with limited scope if Firestore returns nothing
+      final rtdbSnapshot =
+          await _database
+              .child('users')
+              .orderByChild('username')
+              .startAt(queryLower)
+              .endAt('$queryLower\uf8ff')
+              .limitToFirst(20)
+              .get();
+
+      if (rtdbSnapshot.value == null) return [];
 
       final Map<dynamic, dynamic> usersMap =
-          snapshot.value as Map<dynamic, dynamic>;
+          rtdbSnapshot.value as Map<dynamic, dynamic>;
 
       final List<Map<String, dynamic>> results = [];
       usersMap.forEach((key, value) {
         if (value is Map) {
           final userData = Map<String, dynamic>.from(value);
-          final username = userData['username']?.toString().toLowerCase() ?? '';
-
-          if (username.contains(query.toLowerCase())) {
-            userData['id'] = key.toString();
-            results.add(userData);
-          }
+          userData['id'] = key.toString();
+          results.add(userData);
         }
       });
 
       return results;
     } catch (e) {
-      print('Error searching users: $e');
+      debugPrint('Error searching users: $e');
       return [];
     }
   }
 
-  /// Check if current user has any active premium plan
+  /// Check if current user has any active premium plan for chats, calls, and premium features
   static Future<bool> hasActivePlan() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return false;
-    final userDoc =
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .get();
-    if (userDoc.exists &&
-        userDoc.data() != null &&
-        userDoc.data()!.containsKey('plans')) {
-      final plansRaw = userDoc['plans'];
-      if (plansRaw is List) {
-        final now = DateTime.now();
-        for (final plan in plansRaw) {
-          if (plan is Map && plan['expiresAt'] != null) {
-            final expiresAt = (plan['expiresAt'] as Timestamp).toDate();
-            if (expiresAt.isAfter(now)) {
-              return true;
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) return false;
+
+      // Admin bypass: full access
+      if (user.email?.toLowerCase() == 'livora.app@gmail.com') {
+        return true;
+      }
+
+      final now = DateTime.now();
+
+      // Helper to safely parse expiry dates (Timestamp, String, int, DateTime)
+      DateTime? parseExpiry(dynamic expiry) {
+        if (expiry == null) return null;
+        if (expiry is Timestamp) return expiry.toDate();
+        if (expiry is DateTime) return expiry;
+        if (expiry is String) return DateTime.tryParse(expiry);
+        if (expiry is int) return DateTime.fromMillisecondsSinceEpoch(expiry);
+        return null;
+      }
+
+      // 1. Check subscriptions subcollection (primary source for active purchased plans)
+      try {
+        final subSnap =
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(user.uid)
+                .collection('subscriptions')
+                .get();
+
+        for (final doc in subSnap.docs) {
+          final data = doc.data();
+          final status = (data['status'] as String?)?.toLowerCase();
+          // Skip explicitly cancelled, expired, or failed subscriptions
+          if (status == 'cancelled' ||
+              status == 'expired' ||
+              status == 'failed') {
+            continue;
+          }
+
+          final expiryDate = parseExpiry(data['expiresAt']);
+          // If no expiry date is specified or expiry date is in the future, it is active
+          if (expiryDate == null || expiryDate.isAfter(now)) {
+            return true;
+          }
+        }
+      } catch (e) {
+        debugPrint('Error checking subscriptions subcollection: $e');
+      }
+
+      // 2. Check user document fields (accountStatus, isPremium, and legacy plans array)
+      try {
+        final userDoc =
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(user.uid)
+                .get();
+
+        if (userDoc.exists && userDoc.data() != null) {
+          final userData = userDoc.data()!;
+
+          if (userData['accountStatus'] == 'admin') {
+            return true;
+          }
+
+          if (userData['isPremium'] == true) {
+            return true;
+          }
+
+          // Legacy plans array
+          if (userData.containsKey('plans') && userData['plans'] is List) {
+            final plansRaw = userData['plans'] as List;
+            for (final plan in plansRaw) {
+              if (plan is Map) {
+                final expiryDate = parseExpiry(plan['expiresAt']);
+                if (expiryDate != null && expiryDate.isAfter(now)) {
+                  return true;
+                }
+              }
             }
           }
         }
+      } catch (e) {
+        debugPrint('Error checking user document for active plan: $e');
       }
+
+      return false;
+    } catch (e) {
+      debugPrint('Error in UserRepository.hasActivePlan: $e');
+      return false;
     }
-    return false;
   }
 
   /// Check if current user has any active listing (not expired)
@@ -265,6 +359,7 @@ class UserRepository {
     if (user == null) return false;
     final uid = user.uid;
     final now = DateTime.now();
+
     // Helper to check expiry
     bool isActive(dynamic expiry) {
       if (expiry == null) return true; // If no expiry, treat as active (legacy)
@@ -277,38 +372,29 @@ class UserRepository {
       return true;
     }
 
-    // Check all listing types
-    final checks = [
-      FirebaseFirestore.instance
-          .collection('listings')
-          .where('type', isEqualTo: 'room')
-          .where('userId', isEqualTo: uid)
-          .get(),
-      FirebaseFirestore.instance
-          .collection('listings')
-          .where('type', isEqualTo: 'hostel')
-          .where('uid', isEqualTo: uid)
-          .get(),
-      FirebaseFirestore.instance
-          .collection('listings')
-          .where('type', isEqualTo: 'service')
-          .where('userId', isEqualTo: uid)
-          .get(),
-      FirebaseFirestore.instance
-          .collection('listings')
-          .where('type', isEqualTo: 'flatmate')
-          .where('userId', isEqualTo: uid)
-          .get(),
-    ];
-    for (final snapFuture in checks) {
-      final snap = await snapFuture;
+    // PERFORMANCE FIX: Single query instead of 4 separate type-filtered queries.
+    // The unified 'listings' collection stores all types, so we only need userId filter.
+    try {
+      final snap =
+          await FirebaseFirestore.instance
+              .collection('listings')
+              .where('userId', isEqualTo: uid)
+              .where('visibility', isEqualTo: true)
+              .limit(
+                10,
+              ) // Small limit since we only need to find one active listing
+              .get();
+
       for (final doc in snap.docs) {
         final data = doc.data();
         if (isActive(data['expiryDate'])) {
           return true;
         }
       }
+    } catch (e) {
+      debugPrint('Error checking active listings: $e');
     }
+
     return false;
   }
 

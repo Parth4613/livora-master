@@ -27,21 +27,16 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
       vsync: this,
     );
 
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeInOut,
-    ));
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
+    );
 
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.5),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(
+      CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
+    );
 
     _fadeController.forward();
     _slideController.forward();
@@ -60,10 +55,26 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
     final screenWidth = MediaQuery.of(context).size.width;
 
     final features = [
-      ['Find Rooms', 'Discover perfect rooms and apartments.', Icons.home_outlined],
-      ['Connect with Flatmates', 'Meet compatible roommates.', Icons.people_outline],
-      ['No Broker Fees', 'Save money. Skip middleman.', Icons.money_off_outlined],
-      ['Smart Search', 'Advanced filters for best match.', Icons.search_outlined],
+      [
+        'Find Rooms',
+        'Discover perfect rooms and apartments.',
+        Icons.home_outlined,
+      ],
+      [
+        'Connect with Flatmates',
+        'Meet compatible roommates.',
+        Icons.people_outline,
+      ],
+      [
+        'No Broker Fees',
+        'Save money. Skip middleman.',
+        Icons.money_off_outlined,
+      ],
+      [
+        'Smart Search',
+        'Advanced filters for best match.',
+        Icons.search_outlined,
+      ],
     ];
 
     final stats = [
@@ -77,31 +88,38 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
       ['Priya Sharma', 'Bangalore', 'Found my perfect flatmate within a week!'],
       ['Rahul Kumar', 'Mumbai', 'No broker fees saved me ₹50,000!'],
       ['Anita Patel', 'Delhi', 'Smart filters found me the best options!'],
-      ['Vilas Rathod', 'Pune', 'Helped me Find a perfect accomodation for me in 7 days!'],
+      [
+        'Vilas Rathod',
+        'Pune',
+        'Helped me Find a perfect accomodation for me in 7 days!',
+      ],
     ];
 
-    final baseTextTheme = GoogleFonts.montserratTextTheme(Theme.of(context).textTheme);
+    final baseTextTheme = GoogleFonts.montserratTextTheme(
+      Theme.of(context).textTheme,
+    );
 
-    final double featureCardWidth = screenWidth < 600 
-        ? screenWidth - 48 
-        : screenWidth < 900 
-            ? (screenWidth - 72) / 2 
+    final double featureCardWidth =
+        screenWidth < 600
+            ? screenWidth - 48
+            : screenWidth < 900
+            ? (screenWidth - 72) / 2
             : 320;
-    final double statCardWidth = screenWidth < 600 
-        ? (screenWidth - 64) / 2 
-        : screenWidth < 900 
-            ? (screenWidth - 96) / 3 
+    final double statCardWidth =
+        screenWidth < 600
+            ? (screenWidth - 64) / 2
+            : screenWidth < 900
+            ? (screenWidth - 96) / 3
             : 180;
-    final double testimonialCardWidth = screenWidth < 600 
-        ? screenWidth - 48 
-        : screenWidth < 900 
-            ? screenWidth - 64 
+    final double testimonialCardWidth =
+        screenWidth < 600
+            ? screenWidth - 48
+            : screenWidth < 900
+            ? screenWidth - 64
             : 320;
 
     return Theme(
-      data: Theme.of(context).copyWith(
-        textTheme: baseTextTheme,
-      ),
+      data: Theme.of(context).copyWith(textTheme: baseTextTheme),
       child: Scaffold(
         backgroundColor: Colors.black,
         body: SingleChildScrollView(
@@ -163,7 +181,10 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
                               decoration: BoxDecoration(
                                 color: Colors.transparent,
                                 borderRadius: BorderRadius.circular(25),
-                                border: Border.all(color: Colors.white, width: 2),
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 2,
+                                ),
                               ),
                               child: Text(
                                 'Login',
@@ -229,7 +250,9 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
                               const SizedBox(height: 48),
                               AnimatedButton(
                                 onPressed: () {
-                                  Navigator.of(context).pushNamed('/auth-options');
+                                  Navigator.of(
+                                    context,
+                                  ).pushNamed('/auth-options');
                                 },
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -239,7 +262,10 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
                                   decoration: BoxDecoration(
                                     color: Colors.transparent,
                                     borderRadius: BorderRadius.circular(30),
-                                    border: Border.all(color: Colors.white, width: 2),
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
                                   ),
                                   child: Text(
                                     'Get Started',
@@ -263,7 +289,10 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
 
               // Features Section
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 80, horizontal: 24),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 80,
+                  horizontal: 24,
+                ),
                 child: Column(
                   children: [
                     const Text(
@@ -290,17 +319,18 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
                       spacing: 24,
                       runSpacing: 24,
                       alignment: WrapAlignment.center,
-                      children: features.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final feature = entry.value;
-                        return AnimatedFeatureCard(
-                          delay: Duration(milliseconds: 200 * index),
-                          icon: feature[2] as IconData,
-                          title: feature[0] as String,
-                          description: feature[1] as String,
-                          width: featureCardWidth,
-                        );
-                      }).toList(),
+                      children:
+                          features.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final feature = entry.value;
+                            return AnimatedFeatureCard(
+                              delay: Duration(milliseconds: 200 * index),
+                              icon: feature[2] as IconData,
+                              title: feature[0] as String,
+                              description: feature[1] as String,
+                              width: featureCardWidth,
+                            );
+                          }).toList(),
                     ),
                   ],
                 ),
@@ -308,7 +338,10 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
 
               // Stats Section
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 80, horizontal: 24),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 80,
+                  horizontal: 24,
+                ),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
@@ -345,16 +378,17 @@ class _LivoraLandingPageState extends State<LivoraLandingPage>
                       spacing: 24,
                       runSpacing: 24,
                       alignment: WrapAlignment.center,
-                      children: stats.asMap().entries.map((entry) {
-                        final index = entry.key;
-                        final stat = entry.value;
-                        return AnimatedStatCard(
-                          delay: Duration(milliseconds: 150 * index),
-                          number: stat[0],
-                          label: stat[1],
-                          width: statCardWidth,
-                        );
-                      }).toList(),
+                      children:
+                          stats.asMap().entries.map((entry) {
+                            final index = entry.key;
+                            final stat = entry.value;
+                            return AnimatedStatCard(
+                              delay: Duration(milliseconds: 150 * index),
+                              number: stat[0],
+                              label: stat[1],
+                              width: statCardWidth,
+                            );
+                          }).toList(),
                     ),
                   ],
                 ),
@@ -465,10 +499,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
     _scaleAnimation = Tween<double>(
       begin: 1.0,
       end: 0.95,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeInOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
   }
 
   @override
@@ -538,18 +569,12 @@ class _AnimatedFeatureCardState extends State<AnimatedFeatureCard>
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     Future.delayed(widget.delay, () {
       if (mounted) _controller.forward();
@@ -581,33 +606,35 @@ class _AnimatedFeatureCardState extends State<AnimatedFeatureCard>
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: _isHovered
-                    ? [
-                        Colors.white.withOpacity(0.1),
-                        Colors.white.withOpacity(0.05),
-                      ]
-                    : [
-                        Colors.white.withOpacity(0.05),
-                        Colors.white.withOpacity(0.02),
-                      ],
+                colors:
+                    _isHovered
+                        ? [
+                          Colors.white.withOpacity(0.1),
+                          Colors.white.withOpacity(0.05),
+                        ]
+                        : [
+                          Colors.white.withOpacity(0.05),
+                          Colors.white.withOpacity(0.02),
+                        ],
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: _isHovered ? Colors.white38 : Colors.white24,
                 width: 1,
               ),
-              boxShadow: _isHovered
-                  ? [
-                      BoxShadow(
-                        color: Colors.white.withOpacity(0.1),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
-                      ),
-                    ]
-                  : [],
+              boxShadow:
+                  _isHovered
+                      ? [
+                        BoxShadow(
+                          color: Colors.white.withOpacity(0.1),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ]
+                      : [],
             ),
-            transform: Matrix4.identity()
-              ..translate(0.0, _isHovered ? -5.0 : 0.0),
+            transform:
+                Matrix4.identity()..translate(0.0, _isHovered ? -5.0 : 0.0),
             child: Column(
               children: [
                 Container(
@@ -617,11 +644,7 @@ class _AnimatedFeatureCardState extends State<AnimatedFeatureCard>
                     color: Colors.white.withOpacity(0.1),
                     borderRadius: BorderRadius.circular(15),
                   ),
-                  child: Icon(
-                    widget.icon,
-                    size: 30,
-                    color: Colors.white,
-                  ),
+                  child: Icon(widget.icon, size: 30, color: Colors.white),
                 ),
                 const SizedBox(height: 24),
                 Text(
@@ -688,18 +711,12 @@ class _AnimatedStatCardState extends State<AnimatedStatCard>
     _scaleAnimation = Tween<double>(
       begin: 0.8,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
 
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
     Future.delayed(widget.delay, () {
       if (mounted) _controller.forward();
@@ -791,7 +808,8 @@ class AnimatedTestimonialCard extends StatefulWidget {
   });
 
   @override
-  State<AnimatedTestimonialCard> createState() => _AnimatedTestimonialCardState();
+  State<AnimatedTestimonialCard> createState() =>
+      _AnimatedTestimonialCardState();
 }
 
 class _AnimatedTestimonialCardState extends State<AnimatedTestimonialCard>
@@ -811,18 +829,12 @@ class _AnimatedTestimonialCardState extends State<AnimatedTestimonialCard>
     _fadeAnimation = Tween<double>(
       begin: 0.0,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOut,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
 
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0.3, 0),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
 
     Future.delayed(widget.delay, () {
       if (mounted) _controller.forward();

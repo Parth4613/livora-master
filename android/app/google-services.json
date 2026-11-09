@@ -10,7 +10,7 @@
       "client_info": {
         "mobilesdk_app_id": "1:796925603688:android:153ce24db2aaa8860fb0dd",
         "android_client_info": {
-          "package_name": "com.example.buddy"
+          "package_name": "com.livora.app"
         }
       },
       "oauth_client": [
@@ -18,7 +18,7 @@
           "client_id": "796925603688-4fqcli5f9couclgs0qqctk7dkngin6br.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
-            "package_name": "com.example.buddy",
+            "package_name": "com.livora.app",
             "certificate_hash": "f1e4320ecc91c4147fb9d13e7250c37636480276"
           }
         },

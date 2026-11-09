@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 
 class UserUtils {
   /// Get the current user's username from Firebase Auth or Firestore
@@ -14,18 +15,19 @@ class UserUtils {
 
     // If not available in Auth, try to get from Firestore
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
-      
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .get();
+
       if (doc.exists) {
         final data = doc.data();
         final username = data?['username'];
         if (username != null && username.isNotEmpty) {
           return username;
         }
-        
+
         // If username is not available, try to get from email
         final email = data?['email'] ?? user.email;
         if (email != null && email.isNotEmpty) {
@@ -33,14 +35,14 @@ class UserUtils {
         }
       }
     } catch (e) {
-      print('Error fetching username from Firestore: $e');
+      debugPrint('Error fetching username from Firestore: $e');
     }
 
     // Fallback to phone number or email from Auth
     if (user.phoneNumber != null && user.phoneNumber!.isNotEmpty) {
       return user.phoneNumber!;
     }
-    
+
     if (user.email != null && user.email!.isNotEmpty) {
       return user.email!.split('@')[0];
     }
@@ -60,11 +62,12 @@ class UserUtils {
 
     // If not available in Auth, try to get from Firestore
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
-      
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .get();
+
       if (doc.exists) {
         final data = doc.data();
         final phone = data?['phone'];
@@ -73,7 +76,7 @@ class UserUtils {
         }
       }
     } catch (e) {
-      print('Error fetching phone from Firestore: $e');
+      debugPrint('Error fetching phone from Firestore: $e');
     }
 
     return null;
@@ -91,11 +94,12 @@ class UserUtils {
 
     // If not available in Auth, try to get from Firestore
     try {
-      final doc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.uid)
-          .get();
-      
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .get();
+
       if (doc.exists) {
         final data = doc.data();
         final email = data?['email'];
@@ -104,7 +108,7 @@ class UserUtils {
         }
       }
     } catch (e) {
-      print('Error fetching email from Firestore: $e');
+      debugPrint('Error fetching email from Firestore: $e');
     }
 
     return null;
@@ -119,4 +123,4 @@ class UserUtils {
   static bool isUserLoggedIn() {
     return FirebaseAuth.instance.currentUser != null;
   }
-} 
+}

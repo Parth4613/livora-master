@@ -7,6 +7,7 @@ import 'package:buddy/screens/chat/chat_screen.dart';
 import 'package:buddy/services/monetization_resolver.dart';
 import 'package:buddy/screens/payment/premium_plans_page.dart';
 import 'package:buddy/config/theme.dart';
+import 'package:buddy/widgets/common/verification_badge.dart';
 
 class ChatListScreen extends StatefulWidget {
   const ChatListScreen({super.key});
@@ -21,6 +22,37 @@ class _ChatListScreenState extends State<ChatListScreen> {
   String searchQuery = '';
   bool showSearchBar = false;
   final TextEditingController _searchController = TextEditingController();
+  bool _isLoadingAccess = true;
+  bool _hasAccess = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAccess();
+  }
+
+  Future<void> _checkAccess() async {
+    final monetization = MonetizationResolver();
+    if (!monetization.shouldShowAds) {
+      if (mounted) {
+        setState(() {
+          _hasAccess = true;
+          _isLoadingAccess = false;
+        });
+      }
+      return;
+    }
+
+    final hasPlan = await UserRepository.hasActivePlan();
+    final hasListing = await UserRepository.hasActiveListing();
+
+    if (mounted) {
+      setState(() {
+        _hasAccess = hasPlan || hasListing || !monetization.shouldShowAds;
+        _isLoadingAccess = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -33,10 +65,26 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Check if user has premium access (membership or active listing)
+    // Check if user has premium access (active plan, active listing, or monetization status)
     final monetization = MonetizationResolver();
-    final hasPremiumAccess =
-        !monetization.shouldShowAds; // If not showing ads = has premium/listing
+    final hasPremiumAccess = _hasAccess || !monetization.shouldShowAds;
+
+    // Show loading indicator while verifying access
+    if (_isLoadingAccess && !hasPremiumAccess) {
+      return Scaffold(
+        backgroundColor:
+            isDark ? const Color(0xFF1A1A1A) : const Color(0xFFF8FAFC),
+        appBar: AppBar(
+          title: const Text(
+            'Messages',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: isDark ? const Color(0xFF1F1F1F) : Colors.white,
+          elevation: 0,
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     // Show premium upgrade prompt for free users
     if (hasPremiumAccess == false) {
@@ -110,13 +158,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.push(
+                    onPressed: () async {
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) => const PremiumPlansPage(),
                         ),
                       );
+                      _checkAccess();
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: BuddyTheme.primaryColor,
@@ -545,35 +594,46 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: RichText(
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              text: TextSpan(
-                                children: [
-                                  TextSpan(
-                                    text: 'Chat with ',
-                                    style: TextStyle(
-                                      color:
-                                          isDark
-                                              ? Colors.white60
-                                              : const Color(0xFF6B7280),
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w400,
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: RichText(
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    text: TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: 'Chat with ',
+                                          style: TextStyle(
+                                            color:
+                                                isDark
+                                                    ? Colors.white60
+                                                    : const Color(0xFF6B7280),
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: otherUsername,
+                                          style: TextStyle(
+                                            color:
+                                                isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF1F2937),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  TextSpan(
-                                    text: otherUsername,
-                                    style: TextStyle(
-                                      color:
-                                          isDark
-                                              ? Colors.white
-                                              : const Color(0xFF1F2937),
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 4),
+                                VerificationBadge(
+                                  userId: otherUserId,
+                                  size: 14,
+                                ),
+                              ],
                             ),
                           ),
                           if (lastMessageTime > 0) ...[
@@ -678,7 +738,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     try {
       return await _userService.getUserData(userId);
     } catch (e) {
-      print('Error fetching user data: $e');
+      debugPrint('Error fetching user data: $e');
       return null;
     }
   }

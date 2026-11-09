@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 
 /// Monetization Resolver - Centralized service for ad eligibility decisions
 /// Determines whether user sees Google Ads or internal promo banners
-class MonetizationResolver {
+class MonetizationResolver extends ChangeNotifier {
   static final MonetizationResolver _instance =
       MonetizationResolver._internal();
   factory MonetizationResolver() => _instance;
@@ -47,9 +47,9 @@ class MonetizationResolver {
     }
 
     debugPrint('🔄 MonetizationResolver: Initializing...');
-    _isInitialized = true;
-
+    await _loadCache();
     await _evaluateMonetization();
+    _isInitialized = true;
 
     // Listen for auth state changes
     _authSubscription = _auth.authStateChanges().listen((user) {
@@ -102,12 +102,10 @@ class MonetizationResolver {
 
       final userData = userDoc.data()!;
 
-      // Check if admin
-      final adminEmails = [
-        'livora.app@gmail.com',
-      ]; // TODO: Move to Firestore config
-      if (user.email != null && adminEmails.contains(user.email)) {
-        debugPrint('🔴 MonetizationResolver: Admin user → NO ADS');
+      // Check if admin (from Firestore accountStatus, not hardcoded emails)
+      final accountStatus = userData['accountStatus'] as String?;
+      if (accountStatus == 'admin') {
+        debugPrint('MonetizationResolver: Admin user - NO ADS');
         _updateCache(
           shouldShowAds: false,
           shouldShowInternalBanners: true,
@@ -148,7 +146,7 @@ class MonetizationResolver {
         role: 'free',
       );
     } catch (e) {
-      print('❌ Error evaluating monetization: $e');
+      debugPrint('❌ Error evaluating monetization: $e');
       // Fallback to showing ads on error
       _updateCache(
         shouldShowAds: true,
@@ -172,7 +170,7 @@ class MonetizationResolver {
 
       return snapshot.docs.isNotEmpty;
     } catch (e) {
-      print('Error checking active listings: $e');
+      debugPrint('Error checking active listings: $e');
       return false;
     }
   }
@@ -185,31 +183,55 @@ class MonetizationResolver {
       final user = _auth.currentUser;
       if (user == null) return false;
 
+      // Direct check: isPremium field
+      if (userData['isPremium'] == true) {
+        return true;
+      }
+
+      DateTime? parseExpiry(dynamic expiry) {
+        if (expiry == null) return null;
+        if (expiry is Timestamp) return expiry.toDate();
+        if (expiry is DateTime) return expiry;
+        if (expiry is String) return DateTime.tryParse(expiry);
+        if (expiry is int) return DateTime.fromMillisecondsSinceEpoch(expiry);
+        return null;
+      }
+
+      final now = DateTime.now();
+
       // Check subscriptions subcollection (new structure)
       final subscriptionsSnapshot =
           await _firestore
               .collection('users')
               .doc(user.uid)
               .collection('subscriptions')
-              .where('status', isEqualTo: 'active')
-              .where('expiresAt', isGreaterThan: Timestamp.now())
-              .limit(1)
               .get();
 
-      if (subscriptionsSnapshot.docs.isNotEmpty) {
-        return true;
+      for (final doc in subscriptionsSnapshot.docs) {
+        final data = doc.data();
+        final status = (data['status'] as String?)?.toLowerCase();
+        if (status == 'cancelled' ||
+            status == 'expired' ||
+            status == 'failed') {
+          continue;
+        }
+
+        final expiry = parseExpiry(data['expiresAt']);
+        if (expiry == null || expiry.isAfter(now)) {
+          return true;
+        }
       }
 
       // Fallback: Check legacy plans array
       if (userData.containsKey('plans')) {
         final plansRaw = userData['plans'];
         if (plansRaw is List) {
-          final now = DateTime.now();
           for (final plan in plansRaw) {
-            if (plan is Map<String, dynamic> &&
-                plan['expiresAt'] != null &&
-                (plan['expiresAt'] as Timestamp).toDate().isAfter(now)) {
-              return true;
+            if (plan is Map && plan['expiresAt'] != null) {
+              final expiry = parseExpiry(plan['expiresAt']);
+              if (expiry != null && expiry.isAfter(now)) {
+                return true;
+              }
             }
           }
         }
@@ -217,7 +239,7 @@ class MonetizationResolver {
 
       return false;
     } catch (e) {
-      print('Error checking premium subscription: $e');
+      debugPrint('Error checking premium subscription: $e');
       return false;
     }
   }
@@ -231,6 +253,8 @@ class MonetizationResolver {
     _cachedShouldShowAds = shouldShowAds;
     _cachedShouldShowInternalBanners = shouldShowInternalBanners;
     _userRole = role;
+
+    notifyListeners();
 
     // Persist to SharedPreferences
     SharedPreferences.getInstance().then((prefs) {
@@ -252,6 +276,7 @@ class MonetizationResolver {
       'shouldShowInternalBanners',
     );
     _userRole = prefs.getString('userRole');
+    notifyListeners();
 
     // Check cache expiry (24 hours)
     final cacheTime = prefs.getInt('monetizationCacheTime');
@@ -269,6 +294,7 @@ class MonetizationResolver {
     _cachedShouldShowAds = null;
     _cachedShouldShowInternalBanners = null;
     _userRole = null;
+    notifyListeners();
 
     SharedPreferences.getInstance().then((prefs) {
       prefs.remove('shouldShowAds');
@@ -279,7 +305,9 @@ class MonetizationResolver {
   }
 
   /// Dispose resources
+  @override
   void dispose() {
     _authSubscription?.cancel();
+    super.dispose();
   }
 }

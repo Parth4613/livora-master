@@ -1,123 +1,133 @@
-const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 const logger = require("firebase-functions/logger");
+const { onCall } = require("firebase-functions/v2/https");
 
 const db = admin.firestore();
-const storage = admin.storage();
 
 /**
- * Generate Firestore bundles for homepage data
- * Runs every 15 minutes to keep bundles fresh
- * Bundles reduce Firestore read costs by 60%+
+ * Resolve default storage bucket name.
+ * @return {string}
  */
-exports.generateHomepageBundle = onSchedule({
-    schedule: "*/15 * * * *", // Every 15 minutes
-    timeZone: "Asia/Kolkata",
-    maxInstances: 1,
-}, async () => {
-    logger.info("Starting homepage bundle generation...");
-
+function getBucketName() {
+  if (process.env.GCLOUD_STORAGE_BUCKET) {
+    return process.env.GCLOUD_STORAGE_BUCKET;
+  }
+  if (process.env.FIREBASE_CONFIG) {
     try {
-        const bundleId = `homepage_${Date.now()}`;
-        const bucket = storage.bucket();
-
-        // Create a bundle with multiple queries
-        const bundle = db.bundle(bundleId);
-
-        // Query 1: Latest rooms (20 items)
-        const roomsQuery = db.collection("listings")
-            .where("type", "==", "room")
-            .where("visibility", "==", true)
-            .orderBy("createdAt", "desc")
-            .limit(20);
-
-        // Query 2: Latest hostels (20 items)
-        const hostelsQuery = db.collection("listings")
-            .where("type", "==", "hostel")
-            .where("visibility", "==", true)
-            .orderBy("createdAt", "desc")
-            .limit(20);
-
-        // Query 3: Latest services (20 items)
-        const servicesQuery = db.collection("listings")
-            .where("type", "==", "service")
-            .where("visibility", "==", true)
-            .orderBy("createdAt", "desc")
-            .limit(20);
-
-        // Query 4: Latest flatmates (20 items)
-        const flatmatesQuery = db.collection("listings")
-            .where("type", "==", "flatmate")
-            .where("visibility", "==", true)
-            .orderBy("createdAt", "desc")
-            .limit(20);
-
-        // Execute queries and add to bundle
-        const roomsSnapshot = await roomsQuery.get();
-        const hostelsSnapshot = await hostelsQuery.get();
-        const servicesSnapshot = await servicesQuery.get();
-        const flatmatesSnapshot = await flatmatesQuery.get();
-
-        // Add queries to bundle
-        bundle.add("latest_rooms", roomsSnapshot);
-        bundle.add("latest_hostels", hostelsSnapshot);
-        bundle.add("latest_services", servicesSnapshot);
-        bundle.add("latest_flatmates", flatmatesSnapshot);
-
-        // Build the bundle
-        const bundleBuffer = bundle.build();
-
-        // Upload to Cloud Storage
-        const fileName = `bundles/homepage_bundle.json`;
-        const file = bucket.file(fileName);
-
-        await file.save(bundleBuffer, {
-            metadata: {
-                contentType: "application/json",
-                cacheControl: "public, max-age=900", // 15 minutes
-                metadata: {
-                    bundleId: bundleId,
-                    generatedAt: new Date().toISOString(),
-                    roomsCount: roomsSnapshot.size,
-                    hostelsCount: hostelsSnapshot.size,
-                    servicesCount: servicesSnapshot.size,
-                    flatmatesCount: flatmatesSnapshot.size,
-                    totalDocuments: roomsSnapshot.size + hostelsSnapshot.size +
-                        servicesSnapshot.size + flatmatesSnapshot.size,
-                },
-            },
-        });
-
-        // Make the file publicly readable
-        await file.makePublic();
-
-        const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
-
-        logger.info(`Bundle generated successfully: ${bundleId}`);
-        logger.info(`Bundle URL: ${publicUrl}`);
-        logger.info(`Total documents: ${roomsSnapshot.size + hostelsSnapshot.size +
-            servicesSnapshot.size + flatmatesSnapshot.size}`);
-
-        return {
-            success: true,
-            bundleId: bundleId,
-            url: publicUrl,
-            totalDocuments: roomsSnapshot.size + hostelsSnapshot.size +
-                servicesSnapshot.size + flatmatesSnapshot.size,
-        };
-    } catch (error) {
-        logger.error("Bundle generation failed:", error);
-        throw error;
+      const cfg = JSON.parse(process.env.FIREBASE_CONFIG);
+      if (cfg.storageBucket) return cfg.storageBucket;
+    } catch (_) {
+      // ignore
     }
+  }
+  return "application-livora.appspot.com";
+}
+
+/**
+ * Build and upload homepage Firestore bundle to GCS.
+ * @param {object} [meta]
+ * @return {Promise<object>}
+ */
+async function generateHomepageBundleNow(meta = {}) {
+  const bundleId = meta.bundleId || `homepage_${Date.now()}`;
+  const bucket = admin.storage().bucket(getBucketName());
+  const bundle = db.bundle(bundleId);
+
+  const roomsQuery = db.collection("listings")
+    .where("type", "==", "room")
+    .where("visibility", "==", true)
+    .orderBy("createdAt", "desc")
+    .limit(20);
+
+  const hostelsQuery = db.collection("listings")
+    .where("type", "==", "hostel")
+    .where("visibility", "==", true)
+    .orderBy("createdAt", "desc")
+    .limit(20);
+
+  const servicesQuery = db.collection("listings")
+    .where("type", "==", "service")
+    .where("visibility", "==", true)
+    .orderBy("createdAt", "desc")
+    .limit(20);
+
+  const flatmatesQuery = db.collection("listings")
+    .where("type", "==", "flatmate")
+    .where("visibility", "==", true)
+    .orderBy("createdAt", "desc")
+    .limit(20);
+
+  const [roomsSnapshot, hostelsSnapshot, servicesSnapshot, flatmatesSnapshot] =
+    await Promise.all([
+      roomsQuery.get(),
+      hostelsQuery.get(),
+      servicesQuery.get(),
+      flatmatesQuery.get(),
+    ]);
+
+  bundle.add("latest_rooms", roomsSnapshot);
+  bundle.add("latest_hostels", hostelsSnapshot);
+  bundle.add("latest_services", servicesSnapshot);
+  bundle.add("latest_flatmates", flatmatesSnapshot);
+
+  const bundleBuffer = bundle.build();
+  const fileName = "bundles/homepage_bundle.json";
+  const file = bucket.file(fileName);
+
+  const totalDocuments =
+    roomsSnapshot.size +
+    hostelsSnapshot.size +
+    servicesSnapshot.size +
+    flatmatesSnapshot.size;
+
+  await file.save(bundleBuffer, {
+    metadata: {
+      contentType: "application/json",
+      cacheControl: "public, max-age=21600", // 6 hours
+      metadata: {
+        bundleId,
+        generatedAt: new Date().toISOString(),
+        roomsCount: String(roomsSnapshot.size),
+        hostelsCount: String(hostelsSnapshot.size),
+        servicesCount: String(servicesSnapshot.size),
+        flatmatesCount: String(flatmatesSnapshot.size),
+        totalDocuments: String(totalDocuments),
+        ...(meta.triggeredBy ? { triggeredBy: meta.triggeredBy } : {}),
+      },
+    },
+  });
+
+  await file.makePublic();
+  const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
+
+  logger.info(`Bundle generated successfully: ${bundleId}`, { publicUrl, totalDocuments });
+
+  return {
+    success: true,
+    bundleId,
+    url: publicUrl,
+    totalDocuments,
+  };
+}
+
+/**
+ * Manual trigger for bundle generation (auth required).
+ */
+exports.generateBundleManual = onCall({ maxInstances: 1 }, async (request) => {
+  if (!request.auth) {
+    throw new Error("Authentication required");
+  }
+
+  logger.info("Manual bundle generation triggered by", request.auth.uid);
+  try {
+    return await generateHomepageBundleNow({
+      bundleId: `homepage_manual_${Date.now()}`,
+      triggeredBy: request.auth.uid,
+    });
+  } catch (error) {
+    logger.error("Manual bundle generation failed:", error);
+    throw error;
+  }
 });
 
-/**
- * Manual trigger for bundle generation (for testing)
- */
-exports.generateBundleManual = require("firebase-functions/v2/https").onCall(
-    { maxInstances: 1 },
-    async () => {
-        logger.info("Manual bundle generation triggered");
-        return exports.generateHomepageBundle.run();
-    },
-);
+exports.generateHomepageBundleNow = generateHomepageBundleNow;

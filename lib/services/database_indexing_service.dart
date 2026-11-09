@@ -1,7 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class DatabaseIndexingService {
-  static final DatabaseIndexingService _instance = DatabaseIndexingService._internal();
+  static final DatabaseIndexingService _instance =
+      DatabaseIndexingService._internal();
   factory DatabaseIndexingService() => _instance;
   DatabaseIndexingService._internal();
 
@@ -10,10 +11,11 @@ class DatabaseIndexingService {
   /// Get recommended Firestore indexes for optimal performance
   Map<String, List<Map<String, dynamic>>> getRecommendedIndexes() {
     return {
-      'room_listings': [
+      'listings': [
         {
           'fields': [
             {'fieldPath': 'visibility', 'order': 'ASCENDING'},
+            {'fieldPath': 'status', 'order': 'ASCENDING'},
             {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
           ],
           'queryScope': 'COLLECTION',
@@ -21,7 +23,7 @@ class DatabaseIndexingService {
         {
           'fields': [
             {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'location', 'order': 'ASCENDING'},
+            {'fieldPath': 'type', 'order': 'ASCENDING'},
             {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
           ],
           'queryScope': 'COLLECTION',
@@ -29,7 +31,7 @@ class DatabaseIndexingService {
         {
           'fields': [
             {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'roomType', 'order': 'ASCENDING'},
+            {'fieldPath': 'userId', 'order': 'ASCENDING'},
             {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
           ],
           'queryScope': 'COLLECTION',
@@ -37,82 +39,7 @@ class DatabaseIndexingService {
         {
           'fields': [
             {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'rent', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-      ],
-      'hostel_listings': [
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'location', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'hostelType', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-      ],
-      'service_listings': [
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'serviceType', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'location', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-      ],
-      'flatmate_listings': [
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'gender', 'order': 'ASCENDING'},
-            {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
-          ],
-          'queryScope': 'COLLECTION',
-        },
-        {
-          'fields': [
-            {'fieldPath': 'visibility', 'order': 'ASCENDING'},
-            {'fieldPath': 'location', 'order': 'ASCENDING'},
+            {'fieldPath': 'pricing.amount', 'order': 'ASCENDING'},
             {'fieldPath': 'createdAt', 'order': 'DESCENDING'},
           ],
           'queryScope': 'COLLECTION',
@@ -131,6 +58,15 @@ class DatabaseIndexingService {
             {'fieldPath': 'metadata.lastMessageTime', 'order': 'DESCENDING'},
           ],
           'queryScope': 'COLLECTION',
+        },
+      ],
+      'subscriptions': [
+        {
+          'fields': [
+            {'fieldPath': 'status', 'order': 'ASCENDING'},
+            {'fieldPath': 'expiresAt', 'order': 'ASCENDING'},
+          ],
+          'queryScope': 'COLLECTION_GROUP',
         },
       ],
     };
@@ -233,36 +169,21 @@ service cloud.firestore {
   /// Get optimized query hints
   Map<String, List<String>> getQueryOptimizationHints() {
     return {
-      'room_listings': [
-        'Always filter by visibility first: .where("visibility", isEqualTo: true)',
-        'Use compound indexes for multiple filters',
-        'Limit results with .limit() to avoid large data transfers',
+      'listings': [
+        'Always filter by visibility and status first: .where("visibility", isEqualTo: true).where("status", isEqualTo: "active")',
+        'Use type filter for polymorphic queries: .where("type", isEqualTo: "room")',
+        'Limit results with .limit() to reduce document reads',
         'Use .orderBy() with indexed fields only',
-        'Consider using .startAfter() for pagination instead of .offset()',
-      ],
-      'hostel_listings': [
-        'Filter by visibility before applying other filters',
-        'Use location-based queries with proper indexing',
-        'Limit hostel type queries to improve performance',
-        'Implement proper pagination with cursor-based navigation',
-      ],
-      'service_listings': [
-        'Filter by service type and location for better performance',
-        'Use compound indexes for multi-field queries',
-        'Implement search with proper text indexing',
-        'Cache frequently accessed service categories',
-      ],
-      'flatmate_listings': [
-        'Filter by gender preference and location',
-        'Use age range filters with proper indexing',
-        'Implement lifestyle preference filtering',
-        'Cache user preferences for faster queries',
+        'Use cursor-based pagination with .startAfter()',
       ],
       'chat_rooms': [
-        'Use participants index for user-specific queries',
-        'Order by lastMessageTime for recent conversations',
-        'Limit chat room queries to active conversations',
-        'Implement proper cleanup for old messages',
+        'Use participants array index for user conversation lists',
+        'Order by metadata.lastMessageTime for recent chats',
+        'Limit active stream subscriptions to visible chat windows',
+      ],
+      'subscriptions': [
+        'Filter by status and expiresAt using Collection Group queries',
+        'Cache user subscription status in memory repository',
       ],
     };
   }
@@ -282,7 +203,7 @@ service cloud.firestore {
       ORDER BY avg_latency DESC
       LIMIT 10
       ''',
-      
+
       // Check for expensive queries
       '''
       SELECT 
@@ -295,7 +216,7 @@ service cloud.firestore {
       ORDER BY avg_document_reads DESC
       LIMIT 10
       ''',
-      
+
       // Check for unindexed queries
       '''
       SELECT 
@@ -314,12 +235,16 @@ service cloud.firestore {
   /// Get cache optimization strategies
   Map<String, String> getCacheOptimizationStrategies() {
     return {
-      'memory_cache': 'Implement LRU cache with size limits to prevent memory leaks',
-      'disk_cache': 'Use persistent cache for offline access and faster startup',
-      'image_cache': 'Implement progressive image loading with proper cache invalidation',
+      'memory_cache':
+          'Implement LRU cache with size limits to prevent memory leaks',
+      'disk_cache':
+          'Use persistent cache for offline access and faster startup',
+      'image_cache':
+          'Implement progressive image loading with proper cache invalidation',
       'query_cache': 'Cache frequently accessed query results with TTL',
       'user_preferences': 'Cache user preferences and settings locally',
-      'search_results': 'Cache search results with proper invalidation on data changes',
+      'search_results':
+          'Cache search results with proper invalidation on data changes',
     };
   }
 
@@ -335,4 +260,4 @@ service cloud.firestore {
       'Cache stream results to reduce redundant requests',
     ];
   }
-} 
+}

@@ -45,8 +45,7 @@ class _NotificationPermissionDialogState
             ),
             child: const Row(
               children: [
-                Icon(Icons.notifications_active,
-                    color: Colors.blue, size: 20),
+                Icon(Icons.notifications_active, color: Colors.blue, size: 20),
                 SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -66,13 +65,14 @@ class _NotificationPermissionDialogState
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : _handleAllowPermission,
-          child: _isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Enable'),
+          child:
+              _isLoading
+                  ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                  : const Text('Enable'),
         ),
       ],
     );
@@ -121,26 +121,27 @@ class _NotificationPermissionDialogState
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Notifications Disabled'),
-        content: const Text(
-          'Notifications are disabled. You can enable them anytime in Settings.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('OK'),
+      builder:
+          (ctx) => AlertDialog(
+            title: const Text('Notifications Disabled'),
+            content: const Text(
+              'Notifications are disabled. You can enable them anytime in Settings.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('OK'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  _notificationService.enableNotifications();
+                  Navigator.of(ctx).pop(); // close this dialog
+                  Navigator.of(context).pop(false); // close permission dialog
+                },
+                child: const Text('Open Settings'),
+              ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () {
-              _notificationService.enableNotifications();
-              Navigator.of(ctx).pop(); // close this dialog
-              Navigator.of(context).pop(false); // close permission dialog
-            },
-            child: const Text('Open Settings'),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -149,10 +150,7 @@ class _NotificationPermissionDialogState
 class NotificationDisabledReminderDialog extends StatefulWidget {
   final VoidCallback? onEnable;
 
-  const NotificationDisabledReminderDialog({
-    super.key,
-    this.onEnable,
-  });
+  const NotificationDisabledReminderDialog({super.key, this.onEnable});
 
   @override
   State<NotificationDisabledReminderDialog> createState() =>
@@ -187,13 +185,14 @@ class _NotificationDisabledReminderDialogState
         ),
         ElevatedButton(
           onPressed: _isLoading ? null : _handleEnableNotifications,
-          child: _isLoading
-              ? const SizedBox(
-                  height: 20,
-                  width: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('Enable Now'),
+          child:
+              _isLoading
+                  ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                  : const Text('Enable Now'),
         ),
       ],
     );

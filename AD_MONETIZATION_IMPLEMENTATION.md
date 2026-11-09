@@ -1,6 +1,32 @@
-# Ad Monetization System - Implementation Summary
+# Ad Monetization & Revenue Roadmap - Implementation & Strategy
 
-## ✅ Completed Components
+> **Strategy Document Reference:** See [`docs/AD_MONETIZATION_ROADMAP.md`](file:///c:/Users/Dipti/AndroidStudioProjects/livora-master/docs/AD_MONETIZATION_ROADMAP.md) for the complete multi-phase business strategy (v1.0).
+
+---
+
+## 🎯 Phased Monetization Roadmap Overview
+
+### Core Philosophy
+> *"Earn your first premium experience instead of paying for it."*
+
+The primary objective during initial growth is **maximizing quality listings and liquidity while generating early ad revenue** without creating friction for new users.
+
+### Multi-Phase Evolution
+1. **Phase 1 – Ad-Supported Freemium Launch (Current)**:
+   - **Default Free Experience**: 1 active listing valid for 7 days (requires watching 1 rewarded video ad).
+   - **Rewarded Livora Pro Trial**: Watch a 30-second ad to unlock 7 days of Livora Pro features (ad-free, Priority Listing badge, faster approval, precision Pro features). Cooldown: max 1 unlock per 14 days.
+   - **Ad Placements**: Banner ads (bottom nav, search page), Native ads (1 per 8 listings), Rewarded ads (voluntary unlock for 1st listing & 7-day Pro). Zero forced ads for browsing. Ad-free for active Pro users.
+   - **Search Ranking Logic**: 1. Sponsored Listings (future) → 2. Paid Pro Listings (future) → 3. Rewarded Pro Listings → 4. Verified Listings. Sorted by relevance, distance, freshness, and quality score.
+   - **Abuse Prevention**: Device fingerprinting, account & email verification, mobile OTP, 14-day Pro cooldown, duplicate listing & AI-based spam detection.
+2. **Phase 2 – Premium Boosts** (Target: 5k-10k listings): Featured Listings (3/7/30 days), Urgent Tag, Homepage Spotlight, Search Boost.
+3. **Phase 3 – Subscription Plans**: Livora Pro (Landlords - unlimited listings, analytics, ad-free) & Livora Business (Hostels/PG/Brokers - team accounts, bulk upload, portfolio).
+4. **Phase 4 – Service Marketplace**: Local service providers (electricians, plumbers, tiffin, laundry, movers, broadband).
+5. **Phase 5 – Verification Services**: Paid trust badges (Verified Owner, Property, Business, Identity & Ownership verification).
+6. **Phase 6 – Complete Rental Ecosystem**: Online rent payments, digital agreements, deposit financing, tenant verification, utility & moving assistance.
+
+---
+
+## ✅ Phase 1 Completed Components & Technical Architecture
 
 ### 1. Monetization Resolver Service
 **File:** `lib/services/monetization_resolver.dart` (220 lines)

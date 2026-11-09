@@ -9,203 +9,27 @@ import 'package:buddy/services/user_repository.dart';
 import 'package:buddy/services/membership_service.dart';
 import 'package:buddy/widgets/premium_plan_prompt_sheet.dart';
 import 'package:buddy/widgets/report_dialog.dart';
-
-class FullScreenImageGallery extends StatefulWidget {
-  final List<String> images;
-  final int initialIndex;
-
-  const FullScreenImageGallery({
-    super.key,
-    required this.images,
-    required this.initialIndex,
-  });
-
-  @override
-  _FullScreenImageGalleryState createState() => _FullScreenImageGalleryState();
-}
-
-class _FullScreenImageGalleryState extends State<FullScreenImageGallery> {
-  late PageController _pageController;
-  late int currentIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          GestureDetector(
-            onVerticalDragEnd: (details) {
-              if (details.primaryVelocity! > 0) {
-                Navigator.pop(context);
-              }
-            },
-            child: PageView.builder(
-              controller: _pageController,
-              onPageChanged: (index) {
-                setState(() {
-                  currentIndex = index;
-                });
-              },
-              itemCount: widget.images.length,
-              itemBuilder: (context, index) {
-                return Center(
-                  child: InteractiveViewer(
-                    minScale: 0.5,
-                    maxScale: 3.0,
-                    child: Image.network(
-                      widget.images[index],
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.error_outline,
-                                color: Colors.white,
-                                size: 48,
-                              ),
-                              SizedBox(height: 16),
-                              Text(
-                                'Failed to load image',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Center(
-                          child: CircularProgressIndicator(
-                            value:
-                                loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                    : null,
-                            color: Colors.white,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: () => Navigator.pop(context),
-              ),
-              title: Text(
-                '${currentIndex + 1}/${widget.images.length}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: BuddyTheme.fontSizeMd,
-                ),
-              ),
-              centerTitle: true,
-            ),
-          ),
-          // Navigation arrows for web
-          if (widget.images.length > 1) ...[
-            Positioned(
-              left: 16,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: IconButton(
-                  icon: Icon(Icons.chevron_left, color: Colors.white, size: 32),
-                  onPressed:
-                      currentIndex > 0
-                          ? () {
-                            _pageController.previousPage(
-                              duration: Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          }
-                          : null,
-                ),
-              ),
-            ),
-            Positioned(
-              right: 16,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: IconButton(
-                  icon: Icon(
-                    Icons.chevron_right,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-                  onPressed:
-                      currentIndex < widget.images.length - 1
-                          ? () {
-                            _pageController.nextPage(
-                              duration: Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          }
-                          : null,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
+import 'package:buddy/widgets/common/listed_by_card.dart';
+import 'package:buddy/widgets/common/listing_bottom_action_bar.dart';
+import 'package:buddy/widgets/common/full_screen_image_gallery.dart';
+import 'package:buddy/utils/date_helper.dart';
 
 class HostelData {
   final String title;
   final String address;
   final String availableFromDate;
-  final String bookingMode;
   final String contactPerson;
   final String description;
-  final String? email;
   final Map<String, bool> facilities;
-  final String foodType;
-  final bool hasEntryTimings;
-  final String hostelFor;
-  final String hostelType;
   final String landmark;
   final String minimumStay;
   final String offers;
   final String? contact;
   final Map<String, bool> roomTypes;
   final Map<String, String> preferences;
-  final String selectedPlan;
   final String specialFeatures;
   final double startingAt;
   final Map<String, String> uploadedPhotos;
-  final bool visibility;
   final String uid;
   final bool sharePhoneNumber;
   final double? latitude;
@@ -215,26 +39,18 @@ class HostelData {
     required this.title,
     required this.address,
     required this.availableFromDate,
-    required this.bookingMode,
     required this.contactPerson,
     required this.description,
-    required this.email,
     required this.facilities,
-    required this.foodType,
-    required this.hasEntryTimings,
-    required this.hostelFor,
-    required this.hostelType,
     required this.landmark,
     required this.minimumStay,
     required this.offers,
     required this.contact,
     required this.roomTypes,
-    required this.selectedPlan,
     required this.specialFeatures,
     required this.startingAt,
     required this.preferences,
     required this.uploadedPhotos,
-    required this.visibility,
     required this.uid,
     required this.sharePhoneNumber,
     required this.latitude,
@@ -249,19 +65,13 @@ class HostelData {
           data['availableFromDate'] != null
               ? _formatDate(data['availableFromDate'])
               : '',
-      bookingMode: data['bookingMode'] ?? '',
       contactPerson: data['contactPerson'] ?? '',
       description: data['description'] ?? '',
-      email: data['email'] as String?,
       facilities:
           (data['facilities'] as Map<String, dynamic>?)?.map(
             (key, value) => MapEntry(key, value as bool),
           ) ??
           {},
-      foodType: data['foodType'] ?? '',
-      hasEntryTimings: data['hasEntryTimings'] ?? false,
-      hostelFor: data['hostelFor'] ?? '',
-      hostelType: data['hostelType'] ?? '',
       landmark: data['landmark'] ?? '',
       minimumStay: data['minimumStay'] ?? '',
       offers: data['offers'] ?? '',
@@ -271,7 +81,6 @@ class HostelData {
             (key, value) => MapEntry(key, value as bool),
           ) ??
           {},
-      selectedPlan: data['selectedPlan'] ?? '',
       specialFeatures: data['specialFeatures'] ?? '',
       preferences: {
         'hostelFor': data['hostelFor']?.toString() ?? '',
@@ -287,7 +96,6 @@ class HostelData {
             (key, value) => MapEntry(key, value.toString()),
           ) ??
           {},
-      visibility: data['visibility'] ?? false,
       uid: data['uid'] ?? '',
       sharePhoneNumber: data['sharePhoneNumber'] ?? false,
       latitude: data['latitude']?.toDouble(),
@@ -296,30 +104,7 @@ class HostelData {
   }
 }
 
-String _formatDate(dynamic date) {
-  if (date == null) return '';
-
-  try {
-    DateTime dateTime;
-    if (date is DateTime) {
-      dateTime = date;
-    } else if (date is Timestamp) {
-      dateTime = date.toDate();
-    } else if (date is String) {
-      // Try to parse the string as a DateTime
-      dateTime = DateTime.parse(date);
-    } else {
-      return '';
-    }
-
-    // Format as DD-MM-YYYY
-    return '${dateTime.day.toString().padLeft(2, '0')}-'
-        '${dateTime.month.toString().padLeft(2, '0')}-'
-        '${dateTime.year}';
-  } catch (e) {
-    return '';
-  }
-}
+String _formatDate(dynamic date) => DateHelper.formatDate(date);
 
 class HostelDetailsScreen extends StatefulWidget {
   final String propertyId;
@@ -468,7 +253,7 @@ class _HostelDetailsScreenState extends State<HostelDetailsScreen> {
         });
       }
     } catch (e) {
-      print('Error fetching user contact info: $e');
+      debugPrint('Error fetching user contact info: $e');
       setState(() {
         isLoadingUserData = false;
       });
@@ -1270,61 +1055,7 @@ class _HostelDetailsScreenState extends State<HostelDetailsScreen> {
   }
 
   Widget _buildOwnerInfo() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardColor =
-        isDark
-            ? Color.alphaBlend(Colors.white.withOpacity(0.06), theme.cardColor)
-            : Color.alphaBlend(Colors.black.withOpacity(0.04), theme.cardColor);
-    final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.black;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Listed By',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: textPrimary,
-          ),
-        ),
-        const SizedBox(height: BuddyTheme.spacingMd),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-            border: Border.all(
-              color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.18 : 0.06),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: BuddyTheme.primaryColor.withOpacity(0.1),
-                child: Icon(Icons.person, color: BuddyTheme.primaryColor),
-              ),
-              const SizedBox(width: BuddyTheme.spacingMd),
-              Text(
-                hostelData.contactPerson,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+    return ListedByCard(name: hostelData.contactPerson);
   }
 
   Widget _buildContactItem(IconData icon, String? text) {
@@ -1387,143 +1118,10 @@ class _HostelDetailsScreenState extends State<HostelDetailsScreen> {
   }
 
   Widget _buildBottomActions() {
-    final hasPhone =
-        hostelData.contact != null && hostelData.contact!.isNotEmpty;
-
-    return Container(
-      padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-      child: SafeArea(
-        child:
-            hasPhone
-                ? Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          if (!await UserRepository.hasActivePlan()) {
-                            showModalBottomSheet(
-                              context: context,
-                              backgroundColor: Colors.transparent,
-                              isScrollControlled: true,
-                              builder: (ctx) => PremiumPlanPromptSheet(),
-                            );
-                            return;
-                          }
-                          final Uri phoneUri = Uri(
-                            scheme: 'tel',
-                            path: hostelData.contact!,
-                          );
-                          await launchUrl(phoneUri);
-                        },
-                        icon: const Icon(Icons.phone),
-                        label: const Text('Call'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: BuddyTheme.primaryColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: BuddyTheme.spacingMd),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () async {
-                          if (!await UserRepository.hasActivePlan()) {
-                            showModalBottomSheet(
-                              context: context,
-                              backgroundColor: Colors.transparent,
-                              isScrollControlled: true,
-                              builder: (ctx) => PremiumPlanPromptSheet(),
-                            );
-                            return;
-                          }
-                          final otherUserId = hostelData.uid;
-                          final otherUserName =
-                              hostelData.contactPerson ?? 'User';
-                          final currentUserId =
-                              FirebaseAuth.instance.currentUser?.uid;
-                          if (otherUserId.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'No user ID found for this user.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          if (currentUserId == otherUserId) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('You cannot chat with yourself.'),
-                              ),
-                            );
-                            return;
-                          }
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder:
-                                  (context) => ChatScreen(
-                                    otherUserId: otherUserId,
-                                    otherUserName: otherUserName,
-                                  ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.chat),
-                        label: const Text('Message'),
-                      ),
-                    ),
-                  ],
-                )
-                : SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () async {
-                      if (!await UserRepository.hasActivePlan()) {
-                        showModalBottomSheet(
-                          context: context,
-                          backgroundColor: Colors.transparent,
-                          isScrollControlled: true,
-                          builder: (ctx) => PremiumPlanPromptSheet(),
-                        );
-                        return;
-                      }
-                      final otherUserId = hostelData.uid;
-                      final otherUserName = hostelData.contactPerson ?? 'User';
-                      final currentUserId =
-                          FirebaseAuth.instance.currentUser?.uid;
-                      if (otherUserId.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('No user ID found for this user.'),
-                          ),
-                        );
-                        return;
-                      }
-                      if (currentUserId == otherUserId) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('You cannot chat with yourself.'),
-                          ),
-                        );
-                        return;
-                      }
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder:
-                              (context) => ChatScreen(
-                                otherUserId: otherUserId,
-                                otherUserName: otherUserName,
-                              ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.chat),
-                    label: const Text('Message'),
-                  ),
-                ),
-      ),
+    return ListingBottomActionBar(
+      phone: hostelData.contact,
+      otherUserId: hostelData.uid,
+      otherUserName: hostelData.contactPerson,
     );
   }
 

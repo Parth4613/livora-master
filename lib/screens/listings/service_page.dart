@@ -32,11 +32,12 @@ class _ServicesPageState extends State<ServicesPage> {
   List<Map<String, dynamic>> _services = [];
   bool _isLoading = true;
   int _visibleCount = 10;
-    void _showMore() {
-      setState(() {
-        _visibleCount += 10;
-      });
-    }
+  void _showMore() {
+    setState(() {
+      _visibleCount += 10;
+    });
+  }
+
   int? _hoveredServiceCardIndex;
 
   @override
@@ -53,9 +54,14 @@ class _ServicesPageState extends State<ServicesPage> {
         pageSize: 50, // Fetch more services initially
         filters: {'visibility': true},
       );
-      
+
       final loaded = result.data;
-      
+      if (result.hasError && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.error ?? 'Failed to load services')),
+        );
+      }
+
       setState(() {
         _services = loaded;
         _isLoading = false;
@@ -143,7 +149,7 @@ class _ServicesPageState extends State<ServicesPage> {
         return TimeOfDay(hour: hour, minute: minute);
       }
     } catch (e) {
-      print('Error parsing time: $timeString');
+      debugPrint('Error parsing time: $timeString');
     }
 
     return null;
@@ -368,9 +374,14 @@ class _ServicesPageState extends State<ServicesPage> {
     if (kIsWeb) {
       const double cardSpacing = 20.0;
       const int crossAxisCount = 3;
-      final double gridWidth = MediaQuery.of(context).size.width - (BuddyTheme.spacingMd * 2);
-      final double cardSize = (gridWidth - (cardSpacing * (crossAxisCount - 1))) / crossAxisCount;
-      final int showCount = _filteredServices.length > _visibleCount ? _visibleCount : _filteredServices.length;
+      final double gridWidth =
+          MediaQuery.of(context).size.width - (BuddyTheme.spacingMd * 2);
+      final double cardSize =
+          (gridWidth - (cardSpacing * (crossAxisCount - 1))) / crossAxisCount;
+      final int showCount =
+          _filteredServices.length > _visibleCount
+              ? _visibleCount
+              : _filteredServices.length;
       if (_filteredServices.length < 3) {
         // Left-align 1 or 2 cards
         return Column(
@@ -382,8 +393,15 @@ class _ServicesPageState extends State<ServicesPage> {
                 children: List.generate(showCount, (index) {
                   final service = _filteredServices[index];
                   return Padding(
-                    padding: EdgeInsets.only(right: index < showCount - 1 ? cardSpacing : 0),
-                    child: _buildServiceCardWeb(context, service, index, cardSize),
+                    padding: EdgeInsets.only(
+                      right: index < showCount - 1 ? cardSpacing : 0,
+                    ),
+                    child: _buildServiceCardWeb(
+                      context,
+                      service,
+                      index,
+                      cardSize,
+                    ),
                   );
                 }),
               ),
@@ -433,34 +451,45 @@ class _ServicesPageState extends State<ServicesPage> {
       final isDark = Theme.of(context).brightness == Brightness.dark;
       final Color cardColor = isDark ? const Color(0xFF23262F) : Colors.white;
       final Color textPrimary = isDark ? Colors.white : const Color(0xFF2D3748);
-      final Color textSecondary = isDark ? Colors.white70 : const Color(0xFF718096);
+      final Color textSecondary =
+          isDark ? Colors.white70 : const Color(0xFF718096);
       final Color textLight = isDark ? Colors.white38 : const Color(0xFFA0AEC0);
-      final Color borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
-      final Color accentColor = isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
-      final Color primaryColor = isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
-      final Color successColor = isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
-      final Color warningColor = isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
-      final int showCount = _filteredServices.length > _visibleCount ? _visibleCount : _filteredServices.length;
-      final List<Widget> serviceCards = _filteredServices.take(showCount)
-          .map((service) => Padding(
-                padding: const EdgeInsets.only(
-                  bottom: BuddyTheme.spacingMd,
+      final Color borderColor =
+          isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+      final Color accentColor =
+          isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
+      final Color primaryColor =
+          isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
+      final Color successColor =
+          isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
+      final Color warningColor =
+          isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
+      final int showCount =
+          _filteredServices.length > _visibleCount
+              ? _visibleCount
+              : _filteredServices.length;
+      final List<Widget> serviceCards =
+          _filteredServices
+              .take(showCount)
+              .map(
+                (service) => Padding(
+                  padding: const EdgeInsets.only(bottom: BuddyTheme.spacingMd),
+                  child: _buildServiceCard(
+                    service,
+                    cardColor,
+                    borderColor,
+                    textLight,
+                    textPrimary,
+                    textSecondary,
+                    accentColor,
+                    primaryColor,
+                    successColor,
+                    warningColor,
+                    Theme.of(context).scaffoldBackgroundColor,
+                  ),
                 ),
-                child: _buildServiceCard(
-                  service,
-                  cardColor,
-                  borderColor,
-                  textLight,
-                  textPrimary,
-                  textSecondary,
-                  accentColor,
-                  primaryColor,
-                  successColor,
-                  warningColor,
-                  Theme.of(context).scaffoldBackgroundColor,
-                ),
-              ))
-          .toList();
+              )
+              .toList();
       if (_filteredServices.length > showCount) {
         serviceCards.add(
           Column(
@@ -487,7 +516,12 @@ class _ServicesPageState extends State<ServicesPage> {
     }
   }
 
-  Widget _buildServiceCardWeb(BuildContext context, Map<String, dynamic> service, int index, double cardSize) {
+  Widget _buildServiceCardWeb(
+    BuildContext context,
+    Map<String, dynamic> service,
+    int index,
+    double cardSize,
+  ) {
     final double cardWidth = 320.0;
     final double imageHeight = 140.0;
     final double padding = 16.0;
@@ -496,9 +530,25 @@ class _ServicesPageState extends State<ServicesPage> {
     final String? imageUrl = service['imageUrl'] as String?;
     final String serviceType = (service['serviceType'] ?? '').toString();
     final String address = (service['address'] ?? '').toString();
-    final String timings = (service['timings'] ?? service['timing'] ?? service['openingTime'] ?? '') + (service['closingTime'] != null ? ' - ${service['closingTime']}' : '');
+    final String timings =
+        (service['timings'] ??
+            service['timing'] ??
+            service['openingTime'] ??
+            '') +
+        (service['closingTime'] != null ? ' - ${service['closingTime']}' : '');
     final String closedDay = (service['offDay'] ?? '').toString();
-    final bool isClosedToday = closedDay.isNotEmpty && closedDay.toLowerCase() == ["sunday","monday","tuesday","wednesday","thursday","friday","saturday"][DateTime.now().weekday % 7];
+    final bool isClosedToday =
+        closedDay.isNotEmpty &&
+        closedDay.toLowerCase() ==
+            [
+              "sunday",
+              "monday",
+              "tuesday",
+              "wednesday",
+              "thursday",
+              "friday",
+              "saturday",
+            ][DateTime.now().weekday % 7];
     return MouseRegion(
       onEnter: (_) => setState(() => _hoveredServiceCardIndex = index),
       onExit: (_) => setState(() => _hoveredServiceCardIndex = null),
@@ -507,14 +557,18 @@ class _ServicesPageState extends State<ServicesPage> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => ServiceDetailsScreen(serviceId: service['key']),
+              builder:
+                  (context) => ServiceDetailsScreen(serviceId: service['key']),
             ),
           );
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
-          transform: _hoveredServiceCardIndex == index ? (Matrix4.identity()..scale(1.04)) : Matrix4.identity(),
+          transform:
+              _hoveredServiceCardIndex == index
+                  ? (Matrix4.identity()..scale(1.04))
+                  : Matrix4.identity(),
           decoration: BoxDecoration(
             color: const Color(0xFF23262F),
             borderRadius: BorderRadius.circular(18),
@@ -538,23 +592,24 @@ class _ServicesPageState extends State<ServicesPage> {
                       topLeft: Radius.circular(18),
                       topRight: Radius.circular(18),
                     ),
-                    child: imageUrl != null && imageUrl.isNotEmpty
-                        ? Image.network(
-                            imageUrl,
-                            height: imageHeight,
-                            width: cardWidth,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            color: Colors.white12,
-                            height: imageHeight,
-                            width: cardWidth,
-                            child: Icon(
-                              Icons.image_not_supported_outlined,
-                              color: Colors.white38,
-                              size: 40,
+                    child:
+                        imageUrl != null && imageUrl.isNotEmpty
+                            ? Image.network(
+                              imageUrl,
+                              height: imageHeight,
+                              width: cardWidth,
+                              fit: BoxFit.cover,
+                            )
+                            : Container(
+                              color: Colors.white12,
+                              height: imageHeight,
+                              width: cardWidth,
+                              child: Icon(
+                                Icons.image_not_supported_outlined,
+                                color: Colors.white38,
+                                size: 40,
+                              ),
                             ),
-                          ),
                   ),
                   // Service type badge
                   if (serviceType.isNotEmpty)
@@ -614,7 +669,11 @@ class _ServicesPageState extends State<ServicesPage> {
                       const SizedBox(height: 8.0),
                       Row(
                         children: [
-                          const Icon(Icons.location_on_outlined, color: Colors.white38, size: 18),
+                          const Icon(
+                            Icons.location_on_outlined,
+                            color: Colors.white38,
+                            size: 18,
+                          ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
@@ -634,7 +693,11 @@ class _ServicesPageState extends State<ServicesPage> {
                       const SizedBox(height: 8.0),
                       Row(
                         children: [
-                          const Icon(Icons.access_time, color: Colors.white38, size: 18),
+                          const Icon(
+                            Icons.access_time,
+                            color: Colors.white38,
+                            size: 18,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             timings,
@@ -650,7 +713,11 @@ class _ServicesPageState extends State<ServicesPage> {
                       const SizedBox(height: 8.0),
                       Row(
                         children: [
-                          const Icon(Icons.event_busy, color: Color(0xFFFFB74D), size: 18),
+                          const Icon(
+                            Icons.event_busy,
+                            color: Color(0xFFFFB74D),
+                            size: 18,
+                          ),
                           const SizedBox(width: 4),
                           Text(
                             'Closed on $closedDay',
@@ -671,7 +738,10 @@ class _ServicesPageState extends State<ServicesPage> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => ServiceDetailsScreen(serviceId: service['key']),
+                              builder:
+                                  (context) => ServiceDetailsScreen(
+                                    serviceId: service['key'],
+                                  ),
                             ),
                           );
                         },
@@ -848,7 +918,10 @@ class _ServicesPageState extends State<ServicesPage> {
                       Expanded(
                         child: Text(
                           service['location'],
-                          style: TextStyle(fontSize: locationFontSize, color: textSecondary),
+                          style: TextStyle(
+                            fontSize: locationFontSize,
+                            color: textSecondary,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -869,28 +942,31 @@ class _ServicesPageState extends State<ServicesPage> {
                   SizedBox(height: spacing / 2),
                   Row(
                     children: [
-                                              Icon(
-                          Icons.access_time_outlined,
-                          size: iconSize,
+                      Icon(
+                        Icons.access_time_outlined,
+                        size: iconSize,
+                        color: textSecondary,
+                      ),
+                      SizedBox(width: spacing / 2),
+                      Text(
+                        '${service['openingTime']} - ${service['closingTime']}',
+                        style: TextStyle(
+                          fontSize: locationFontSize,
                           color: textSecondary,
                         ),
-                        SizedBox(width: spacing / 2),
+                      ),
+                      const Spacer(),
+                      if (service['reviews'] != null)
                         Text(
-                          '${service['openingTime']} - ${service['closingTime']}',
-                          style: TextStyle(fontSize: locationFontSize, color: textSecondary),
-                        ),
-                        const Spacer(),
-                        if (service['reviews'] != null)
-                          Text(
-                            '(${service['reviews']} reviews)',
-                            style: TextStyle(
-                              fontSize: locationFontSize,
-                              color: textLight,
-                              fontStyle: FontStyle.italic,
-                            ),
+                          '(${service['reviews']} reviews)',
+                          style: TextStyle(
+                            fontSize: locationFontSize,
+                            color: textLight,
+                            fontStyle: FontStyle.italic,
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
+                  ),
                   if (service['offDay'] != 'None') ...[
                     SizedBox(height: spacing / 2),
                     Row(
@@ -948,91 +1024,6 @@ class _ServicesPageState extends State<ServicesPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildServicePlaceholderCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF23262F),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Placeholder image
-          Container(
-            height: 200,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
-            ),
-            child: Icon(
-              Icons.image_outlined,
-              color: Colors.white38,
-              size: 48,
-            ),
-          ),
-          // Placeholder content
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: 20,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 16,
-                  width: 120,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  height: 16,
-                  width: 200,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  height: 16,
-                  width: 150,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  height: 40,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

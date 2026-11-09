@@ -6,6 +6,11 @@ import 'package:buddy/config/theme.dart';
 import 'package:buddy/screens/details/flatmate_details.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:buddy/services/optimized_data_service.dart';
+import 'package:buddy/utils/date_helper.dart';
+import 'package:buddy/models/filter_criteria.dart';
+import 'package:buddy/widgets/common/advanced_filter_bottom_sheet.dart';
+import 'package:buddy/widgets/common/active_filter_bar.dart';
+import 'package:buddy/widgets/common/verification_badge.dart';
 
 class NeedFlatmatePage extends StatefulWidget {
   const NeedFlatmatePage({super.key});
@@ -18,32 +23,17 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
   final TextEditingController _searchController = TextEditingController();
   final OptimizedDataService _dataService = OptimizedDataService();
   String _searchQuery = '';
-  String _selectedLocation = 'All Cities';
-  String _selectedAge = 'All Ages';
-  // Profession filter removed
-  String _selectedGender = 'All';
-
-  final List<String> _ages = [
-    'All Ages',
-    '18-25',
-    '26-30',
-    '31-35',
-    '36-40',
-    '40+',
-  ];
-
-  // Profession options removed
-
-  final List<String> _genders = ['All', 'Male', 'Female'];
+  FilterCriteria _criteria = const FilterCriteria();
 
   List<Map<String, dynamic>> _flatmates = [];
   bool _isLoading = true;
   int _visibleCount = 10;
-    void _showMore() {
-      setState(() {
-        _visibleCount += 10;
-      });
-    }
+  void _showMore() {
+    setState(() {
+      _visibleCount += 10;
+    });
+  }
+
   int? _hoveredFlatmateCardIndex;
   final bool _showPlaceholdersOnly = false;
 
@@ -57,7 +47,6 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
         statusBarBrightness: Brightness.dark,
       ),
     );
-    _selectedLocation = 'All Cities';
     _fetchFlatmates();
   }
 
@@ -73,6 +62,11 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
       );
 
       final loaded = result.data;
+      if (result.hasError && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.error ?? 'Failed to load flatmates')),
+        );
+      }
 
       setState(() {
         _flatmates = loaded;
@@ -93,38 +87,80 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
 
   List<Map<String, dynamic>> get _filteredFlatmates {
     return _flatmates.where((flatmate) {
-      final matchesLocation =
-          _selectedLocation == 'All Cities' ||
-          (flatmate['preferredLocation']?.toString().toLowerCase().contains(
-                _selectedLocation.toLowerCase(),
+      // 1. Budget
+      final budget =
+          (flatmate['budget'] as num?)?.toDouble() ??
+          (flatmate['rent'] as num?)?.toDouble() ??
+          (flatmate['expectedRent'] as num?)?.toDouble();
+      if (budget != null) {
+        if (budget < _criteria.minBudget || budget > _criteria.maxBudget) {
+          return false;
+        }
+      }
+
+      // 2. Location
+      final prefLocation =
+          (flatmate['preferredLocation'] ??
+                  flatmate['location'] ??
+                  flatmate['city'] ??
+                  '')
+              .toString()
+              .toLowerCase();
+      if (_criteria.locality != null && _criteria.locality!.isNotEmpty) {
+        if (!prefLocation.contains(_criteria.locality!.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // 3. Gender
+      final gender = (flatmate['gender'] ?? '').toString().toLowerCase();
+      if (_criteria.gender != null &&
+          _criteria.gender != 'Any' &&
+          _criteria.gender != 'All') {
+        if (!gender.contains(_criteria.gender!.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // 4. Amenities
+      if (_criteria.amenities.isNotEmpty) {
+        final amenitiesList =
+            (flatmate['amenities'] as List?)
+                ?.map((e) => e.toString().toLowerCase())
+                .toList() ??
+            [];
+        final hasAny = _criteria.amenities.any(
+          (a) => amenitiesList.contains(a.toLowerCase()),
+        );
+        if (!hasAny) return false;
+      }
+
+      // 5. Lifestyle tags
+      if (_criteria.lifestyleTags.isNotEmpty) {
+        final habits =
+            (flatmate['lifestyle'] as List?)
+                ?.map((e) => e.toString().toLowerCase())
+                .toList() ??
+            (flatmate['habits'] as List?)
+                ?.map((e) => e.toString().toLowerCase())
+                .toList() ??
+            [];
+        final hasAny = _criteria.lifestyleTags.any(
+          (t) => habits.contains(t.toLowerCase()),
+        );
+        if (!hasAny) return false;
+      }
+
+      // 6. Search query
+      final matchesSearch =
+          _searchQuery.isEmpty ||
+          (flatmate['name']?.toString().toLowerCase().contains(
+                _searchQuery.toLowerCase(),
               ) ??
-              false);
-      final matchesAge =
-          _selectedAge == 'All Ages' ||
-          (() {
-            final ageStr = flatmate['age']?.toString();
-            if (ageStr == null || ageStr.isEmpty) return false;
-            final age = int.tryParse(ageStr);
-            if (age == null) return false;
-            if (_selectedAge == '40+') return age >= 40;
-            final parts = _selectedAge.split('-');
-            if (parts.length == 2) {
-              final min = int.tryParse(parts[0]);
-              final max = int.tryParse(parts[1]);
-              if (min != null && max != null) {
-                return age >= min && age <= max;
-              }
-            }
-            return false;
-          })();
-        // Profession filter removed
-      final matchesGender =
-          _selectedGender == 'All' ||
-          (flatmate['gender']?.toString().toLowerCase() ==
-              _selectedGender.toLowerCase());
-        return matchesLocation &&
-          matchesAge &&
-          matchesGender;
+              false) ||
+          prefLocation.contains(_searchQuery.toLowerCase());
+
+      return matchesSearch;
     }).toList();
   }
 
@@ -229,7 +265,7 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
             style: const TextStyle(color: Colors.white),
             cursorColor: Colors.white70,
             decoration: const InputDecoration(
-              hintText: 'Search by name, interests, profession...',
+              hintText: 'Search by name, interests, location...',
               hintStyle: TextStyle(color: Colors.white),
               prefixIcon: Icon(Icons.search, color: Colors.white38),
               border: InputBorder.none,
@@ -238,37 +274,24 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        // Filter chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _buildFilterChip(
-                'Age',
-                _selectedAge,
-                _ages,
-                (value) {
-                  setState(() => _selectedAge = value);
-                },
-                cardColor,
-                Colors.white,
-                Colors.white12,
-              ),
-              const SizedBox(width: BuddyTheme.spacingXs),
-              _buildFilterChip(
-                'Gender',
-                _selectedGender,
-                _genders,
-                (value) {
-                  setState(() => _selectedGender = value);
-                },
-                cardColor,
-                Colors.white,
-                Colors.white12,
-              ),
-            ],
-          ),
+        const SizedBox(height: 12),
+        // Active Filter Bar & Advanced Filter Trigger
+        ActiveFilterBar(
+          criteria: _criteria,
+          category: 'flatmate',
+          onOpenFilter: () {
+            AdvancedFilterBottomSheet.show(
+              context: context,
+              category: 'flatmate',
+              initialCriteria: _criteria,
+              onApply: (newCriteria) {
+                setState(() => _criteria = newCriteria);
+              },
+            );
+          },
+          onCriteriaChanged: (newCriteria) {
+            setState(() => _criteria = newCriteria);
+          },
         ),
       ],
     );
@@ -285,20 +308,31 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
   ) {
     final isSelected = value != options.first;
     return GestureDetector(
-      onTap:
-          () => _showFilterBottomSheet(
-            context,
-            label,
-            options,
-            value,
-            (selected) {
-              if (selected != value) {
-                onChanged(selected);
-              }
-            },
-            cardColor,
-            labelColor,
+      onTap: () {
+        showModalBottomSheet(
+          context: context,
+          backgroundColor: cardColor,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
           ),
+          builder: (ctx) {
+            return ListView(
+              shrinkWrap: true,
+              children: options.map((option) {
+                final isActive = option == value;
+                return ListTile(
+                  title: Text(option, style: TextStyle(color: labelColor)),
+                  trailing: isActive ? Icon(Icons.check, color: BuddyTheme.primaryColor) : null,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    if (option != value) onChanged(option);
+                  },
+                );
+              }).toList(),
+            );
+          },
+        );
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: BuddyTheme.spacingSm,
@@ -386,7 +420,10 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
           MediaQuery.of(context).size.width - (BuddyTheme.spacingMd * 2);
       final double cardSize =
           (gridWidth - (cardSpacing * (crossAxisCount - 1))) / crossAxisCount;
-      final int showCount = _filteredFlatmates.length > _visibleCount ? _visibleCount : _filteredFlatmates.length;
+      final int showCount =
+          _filteredFlatmates.length > _visibleCount
+              ? _visibleCount
+              : _filteredFlatmates.length;
       if (_filteredFlatmates.length < 3) {
         // Left-align 1 or 2 cards
         return Column(
@@ -437,7 +474,12 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
               itemCount: showCount,
               itemBuilder: (context, index) {
                 final flatmate = _filteredFlatmates[index];
-                return _buildFlatmateCardWeb(context, flatmate, index, cardSize);
+                return _buildFlatmateCardWeb(
+                  context,
+                  flatmate,
+                  index,
+                  cardSize,
+                );
               },
             ),
             if (_filteredFlatmates.length > showCount)
@@ -453,20 +495,27 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
       }
     } else {
       // Mobile layout: single column
-      final int showCount = _filteredFlatmates.length > _visibleCount ? _visibleCount : _filteredFlatmates.length;
-      final List<Widget> flatmateCards = _filteredFlatmates.take(showCount)
-          .map((flatmate) => Column(
-                children: [
-                  _buildFlatmateCard(
-                    context,
-                    flatmate,
-                    cardColor,
-                    labelColor,
-                  ),
-                  const SizedBox(height: BuddyTheme.spacingMd),
-                ],
-              ))
-          .toList();
+      final int showCount =
+          _filteredFlatmates.length > _visibleCount
+              ? _visibleCount
+              : _filteredFlatmates.length;
+      final List<Widget> flatmateCards =
+          _filteredFlatmates
+              .take(showCount)
+              .map(
+                (flatmate) => Column(
+                  children: [
+                    _buildFlatmateCard(
+                      context,
+                      flatmate,
+                      cardColor,
+                      labelColor,
+                    ),
+                    const SizedBox(height: BuddyTheme.spacingMd),
+                  ],
+                ),
+              )
+              .toList();
       if (_filteredFlatmates.length > showCount) {
         flatmateCards.add(
           Column(
@@ -508,20 +557,17 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
     final double iconSize = 20.0;
     final double infoBoxHeight = 54.0;
     final double infoBoxRadius = 16.0;
-    final double infoBoxSpacing = 12.0;
-    final double buttonFontSize = 16.0;
-    final double buttonPadding = 14.0;
     final String? imageUrl = flatmate['profilePhotoUrl'] as String?;
 
     // Debug logging for image URL
-    print('Flatmate photo URL: $imageUrl');
-    print('Flatmate data: ${flatmate.toString()}');
+    debugPrint('Flatmate photo URL: $imageUrl');
+    debugPrint('Flatmate data: ${flatmate.toString()}');
 
     // Validate and fix the image URL
     final String? validatedImageUrl =
         imageUrl != null && imageUrl.isNotEmpty ? imageUrl : null;
     if (validatedImageUrl != imageUrl) {
-      print('Image URL validated/fixed: $validatedImageUrl');
+      debugPrint('Image URL validated/fixed: $validatedImageUrl');
     }
 
     final String name = (flatmate['name'] ?? '').toString();
@@ -617,7 +663,7 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
 
                             final isAccessible = snapshot.data ?? false;
                             if (!isAccessible) {
-                              print(
+                              debugPrint(
                                 'Image not accessible, showing placeholder',
                               );
                               return CircleAvatar(
@@ -649,10 +695,10 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
                                       ),
                                     ),
                                 errorWidget: (context, url, error) {
-                                  print(
+                                  debugPrint(
                                     'CachedNetworkImage error for URL: $url',
                                   );
-                                  print('Error: $error');
+                                  debugPrint('Error: $error');
                                   // Mark this image as inaccessible for future reference
                                   WidgetsBinding.instance.addPostFrameCallback((
                                     _,
@@ -688,13 +734,28 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            name,
-                            style: TextStyle(
-                              fontSize: titleFontSize,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name,
+                                  style: TextStyle(
+                                    fontSize: titleFontSize,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              VerificationBadge(
+                                userId:
+                                    flatmate['userId'] ??
+                                    flatmate['uid'] ??
+                                    flatmate['ownerId'],
+                                size: 16,
+                              ),
+                            ],
                           ),
                           Text(
                             '$age • $occupation',
@@ -842,121 +903,6 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
     );
   }
 
-  Widget _buildFlatmatePlaceholderCard() {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF23262F),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header with photo and basic info
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 35,
-                  backgroundColor: Colors.white12,
-                  child: Icon(
-                    Icons.person_outline,
-                    color: Colors.white38,
-                    size: BuddyTheme.iconSizeLg,
-                  ),
-                ),
-                const SizedBox(width: BuddyTheme.spacingMd),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        height: 20,
-                        width: 120,
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        height: 16,
-                        width: 100,
-                        decoration: BoxDecoration(
-                          color: Colors.white12,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: BuddyTheme.spacingMd),
-            // Budget and Move-in info
-            Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(
-                        BuddyTheme.borderRadiusSm,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: BuddyTheme.spacingXs),
-                Expanded(
-                  child: Container(
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.white12,
-                      borderRadius: BorderRadius.circular(
-                        BuddyTheme.borderRadiusSm,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: BuddyTheme.spacingMd),
-            // Bio placeholder
-            Container(
-              height: 16,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white12,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(height: BuddyTheme.spacingSm),
-            Container(
-              height: 16,
-              width: 200,
-              decoration: BoxDecoration(
-                color: Colors.white12,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-            const SizedBox(height: BuddyTheme.spacingMd),
-            // Button placeholder
-            Container(
-              height: 40,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white12,
-                borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusSm),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildFlatmateCard(
     BuildContext context,
     Map<String, dynamic> flatmate,
@@ -970,24 +916,20 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
     final double titleFontSize = isWeb ? 18.0 : 22.0;
     final double subtitleFontSize = isWeb ? 14.0 : 16.0;
     final double locationFontSize = isWeb ? 12.0 : 14.0;
-    final double buttonFontSize = isWeb ? 14.0 : 16.0;
-    final double buttonPadding = isWeb ? 10.0 : 14.0;
     final double spacing = isWeb ? 6.0 : 10.0;
-    final double buttonSpacing = isWeb ? 12.0 : 18.0;
     final double iconSize = isWeb ? 16.0 : 20.0;
-    final double badgePadding = isWeb ? 6.0 : 8.0;
 
     final Color accentColor = const Color(0xFF64B5F6);
 
     // Debug logging for image URL
     final String? imageUrl = flatmate['profilePhoto'] as String?;
-    print('Mobile Flatmate photo URL: $imageUrl');
+    debugPrint('Mobile Flatmate photo URL: $imageUrl');
 
     // Validate and fix the image URL
     final String? validatedImageUrl =
         imageUrl != null && imageUrl.isNotEmpty ? imageUrl : null;
     if (validatedImageUrl != imageUrl) {
-      print('Mobile Image URL validated/fixed: $validatedImageUrl');
+      debugPrint('Mobile Image URL validated/fixed: $validatedImageUrl');
     }
 
     return Container(
@@ -1030,7 +972,7 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
 
                         final isAccessible = snapshot.data ?? false;
                         if (!isAccessible) {
-                          print(
+                          debugPrint(
                             'Mobile image not accessible, showing placeholder',
                           );
                           return CircleAvatar(
@@ -1062,10 +1004,10 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
                                   ),
                                 ),
                             errorWidget: (context, url, error) {
-                              print(
+                              debugPrint(
                                 'Mobile CachedNetworkImage error for URL: $url',
                               );
-                              print('Error: $error');
+                              debugPrint('Error: $error');
                               return Container(
                                 width: avatarRadius * 2,
                                 height: avatarRadius * 2,
@@ -1095,13 +1037,28 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        flatmate['name'] ?? 'No Name',
-                        style: TextStyle(
-                          fontSize: titleFontSize,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              flatmate['name'] ?? 'No Name',
+                              style: TextStyle(
+                                fontSize: titleFontSize,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          VerificationBadge(
+                            userId:
+                                flatmate['userId'] ??
+                                flatmate['uid'] ??
+                                flatmate['ownerId'],
+                            size: 16,
+                          ),
+                        ],
                       ),
                       Text(
                         '${flatmate['age'] ?? ''} • ${flatmate['occupation'] ?? ''}',
@@ -1335,101 +1292,13 @@ class _NeedFlatmatePageState extends State<NeedFlatmatePage> {
     );
   }
 
-  void _showFilterBottomSheet(
-    BuildContext context,
-    String title,
-    List<String> options,
-    String currentValue,
-    Function(String) onChanged,
-    Color cardColor,
-    Color labelColor,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: const Color(0xFF23262F),
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(BuddyTheme.borderRadiusMd),
-        ),
-      ),
-      builder: (BuildContext context) {
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Container(
-              padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Select $title',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context),
-                        child: Icon(
-                          Icons.close,
-                          color: Colors.white.withOpacity(0.7),
-                          size: BuddyTheme.iconSizeMd,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: BuddyTheme.spacingMd),
-                  ...options.map(
-                    (option) => ListTile(
-                      title: Text(
-                        option,
-                        style: TextStyle(
-                          color:
-                              option == currentValue
-                                  ? BuddyTheme.primaryColor
-                                  : Colors.white,
-                          fontWeight:
-                              option == currentValue
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                          fontSize: 16,
-                        ),
-                      ),
-                      trailing:
-                          option == currentValue
-                              ? Icon(
-                                Icons.check,
-                                color: BuddyTheme.primaryColor,
-                              )
-                              : null,
-                      onTap: () {
-                        onChanged(option);
-                        Navigator.pop(context);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    return '${date.day.toString().padLeft(2, '0')}-${date.month.toString().padLeft(2, '0')}-${date.year}';
+  String _formatDate(dynamic date) {
+    return DateHelper.formatDate(date);
   }
 
   void _markImageAsInaccessible(String? imageUrl) {
     if (imageUrl != null) {
-      // Image accessibility tracking removed - simplified implementation
-      print('Image marked as inaccessible: $imageUrl');
+      debugPrint('Image marked as inaccessible: $imageUrl');
     }
   }
 }

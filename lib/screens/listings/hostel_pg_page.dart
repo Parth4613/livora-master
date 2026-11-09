@@ -1,3 +1,4 @@
+import 'package:buddy/widgets/common/listing_filter_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:buddy/config/theme.dart';
@@ -67,9 +68,14 @@ class _HostelpgPageState extends State<HostelpgPage> {
         pageSize: 50, // Fetch more hostels initially
         filters: {'visibility': true},
       );
-      
+
       final loadedHostels = result.data;
-      
+      if (result.hasError && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.error ?? 'Failed to load hostels')),
+        );
+      }
+
       // Extract unique locations from cached data
       final Set<String> dynamicLocations = {'All Cities'};
       for (final hostel in loadedHostels) {
@@ -90,9 +96,9 @@ class _HostelpgPageState extends State<HostelpgPage> {
         _isLoading = false;
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to load hostels: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to load hostels: $e')));
       }
     }
   }
@@ -115,7 +121,9 @@ class _HostelpgPageState extends State<HostelpgPage> {
             0;
         return price <= max;
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('Price parse error: $e');
+    }
     return true;
   }
 
@@ -219,7 +227,11 @@ class _HostelpgPageState extends State<HostelpgPage> {
                     )
                   else
                     _buildHostelsGrid(),
-                  SizedBox(height: BuddyTheme.spacingMd + MediaQuery.of(context).padding.bottom),
+                  SizedBox(
+                    height:
+                        BuddyTheme.spacingMd +
+                        MediaQuery.of(context).padding.bottom,
+                  ),
                 ],
               ),
             ),
@@ -422,8 +434,10 @@ class _HostelpgPageState extends State<HostelpgPage> {
     if (kIsWeb) {
       const double cardSpacing = 20.0;
       const int crossAxisCount = 3;
-      final double gridWidth = MediaQuery.of(context).size.width - (BuddyTheme.spacingMd * 2);
-      final double cardSize = (gridWidth - (cardSpacing * (crossAxisCount - 1))) / crossAxisCount;
+      final double gridWidth =
+          MediaQuery.of(context).size.width - (BuddyTheme.spacingMd * 2);
+      final double cardSize =
+          (gridWidth - (cardSpacing * (crossAxisCount - 1))) / crossAxisCount;
       if (_filteredHostels.length < 3) {
         // Left-align 1 or 2 cards
         return Padding(
@@ -433,17 +447,28 @@ class _HostelpgPageState extends State<HostelpgPage> {
             children: List.generate(_filteredHostels.length, (index) {
               final hostel = _filteredHostels[index];
               final isDark = Theme.of(context).brightness == Brightness.dark;
-              final Color cardColor = isDark ? const Color(0xFF23262F) : Colors.white;
-              final Color textPrimary = isDark ? Colors.white : const Color(0xFF2D3748);
-              final Color textSecondary = isDark ? Colors.white70 : const Color(0xFF718096);
-              final Color textLight = isDark ? Colors.white38 : const Color(0xFFA0AEC0);
-              final Color borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
-              final Color accentColor = isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
-              final Color primaryColor = isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
-              final Color successColor = isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
-              final Color warningColor = isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
+              final Color cardColor =
+                  isDark ? const Color(0xFF23262F) : Colors.white;
+              final Color textPrimary =
+                  isDark ? Colors.white : const Color(0xFF2D3748);
+              final Color textSecondary =
+                  isDark ? Colors.white70 : const Color(0xFF718096);
+              final Color textLight =
+                  isDark ? Colors.white38 : const Color(0xFFA0AEC0);
+              final Color borderColor =
+                  isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+              final Color accentColor =
+                  isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
+              final Color primaryColor =
+                  isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
+              final Color successColor =
+                  isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
+              final Color warningColor =
+                  isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
               return Padding(
-                padding: EdgeInsets.only(right: index < _filteredHostels.length - 1 ? cardSpacing : 0),
+                padding: EdgeInsets.only(
+                  right: index < _filteredHostels.length - 1 ? cardSpacing : 0,
+                ),
                 child: _buildHostelCard(
                   hostel,
                   cardColor,
@@ -464,7 +489,10 @@ class _HostelpgPageState extends State<HostelpgPage> {
         );
       } else {
         // 3 or more: use grid
-        final int showCount = _filteredHostels.length > _visibleCount ? _visibleCount : _filteredHostels.length;
+        final int showCount =
+            _filteredHostels.length > _visibleCount
+                ? _visibleCount
+                : _filteredHostels.length;
         return Column(
           children: [
             GridView.builder(
@@ -480,15 +508,24 @@ class _HostelpgPageState extends State<HostelpgPage> {
               itemBuilder: (context, index) {
                 final hostel = _filteredHostels[index];
                 final isDark = Theme.of(context).brightness == Brightness.dark;
-                final Color cardColor = isDark ? const Color(0xFF23262F) : Colors.white;
-                final Color textPrimary = isDark ? Colors.white : const Color(0xFF2D3748);
-                final Color textSecondary = isDark ? Colors.white70 : const Color(0xFF718096);
-                final Color textLight = isDark ? Colors.white38 : const Color(0xFFA0AEC0);
-                final Color borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
-                final Color accentColor = isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
-                final Color primaryColor = isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
-                final Color successColor = isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
-                final Color warningColor = isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
+                final Color cardColor =
+                    isDark ? const Color(0xFF23262F) : Colors.white;
+                final Color textPrimary =
+                    isDark ? Colors.white : const Color(0xFF2D3748);
+                final Color textSecondary =
+                    isDark ? Colors.white70 : const Color(0xFF718096);
+                final Color textLight =
+                    isDark ? Colors.white38 : const Color(0xFFA0AEC0);
+                final Color borderColor =
+                    isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+                final Color accentColor =
+                    isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
+                final Color primaryColor =
+                    isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
+                final Color successColor =
+                    isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
+                final Color warningColor =
+                    isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
                 return _buildHostelCard(
                   hostel,
                   cardColor,
@@ -518,7 +555,10 @@ class _HostelpgPageState extends State<HostelpgPage> {
       }
     } else {
       // Mobile layout: show cards in a vertical list
-      final int showCount = _filteredHostels.length > _visibleCount ? _visibleCount : _filteredHostels.length;
+      final int showCount =
+          _filteredHostels.length > _visibleCount
+              ? _visibleCount
+              : _filteredHostels.length;
       List<Widget> hostelWidgets = [
         ListView.separated(
           shrinkWrap: true,
@@ -528,15 +568,24 @@ class _HostelpgPageState extends State<HostelpgPage> {
           itemBuilder: (context, index) {
             final hostel = _filteredHostels[index];
             final isDark = Theme.of(context).brightness == Brightness.dark;
-            final Color cardColor = isDark ? const Color(0xFF23262F) : Colors.white;
-            final Color textPrimary = isDark ? Colors.white : const Color(0xFF2D3748);
-            final Color textSecondary = isDark ? Colors.white70 : const Color(0xFF718096);
-            final Color textLight = isDark ? Colors.white38 : const Color(0xFFA0AEC0);
-            final Color borderColor = isDark ? Colors.white12 : const Color(0xFFE2E8F0);
-            final Color accentColor = isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
-            final Color primaryColor = isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
-            final Color successColor = isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
-            final Color warningColor = isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
+            final Color cardColor =
+                isDark ? const Color(0xFF23262F) : Colors.white;
+            final Color textPrimary =
+                isDark ? Colors.white : const Color(0xFF2D3748);
+            final Color textSecondary =
+                isDark ? Colors.white70 : const Color(0xFF718096);
+            final Color textLight =
+                isDark ? Colors.white38 : const Color(0xFFA0AEC0);
+            final Color borderColor =
+                isDark ? Colors.white12 : const Color(0xFFE2E8F0);
+            final Color accentColor =
+                isDark ? const Color(0xFF64B5F6) : const Color(0xFF4299E1);
+            final Color primaryColor =
+                isDark ? const Color(0xFF90CAF9) : const Color(0xFF2D3748);
+            final Color successColor =
+                isDark ? const Color(0xFF81C784) : const Color(0xFF48BB78);
+            final Color warningColor =
+                isDark ? const Color(0xFFFFB74D) : const Color(0xFFED8936);
             return _buildHostelCard(
               hostel,
               cardColor,
@@ -597,11 +646,11 @@ class _HostelpgPageState extends State<HostelpgPage> {
     Color primaryColor,
     Color backgroundColor,
     Color successColor,
-    Color warningColor,
-    {double? cardSize}
-  ) {
+    Color warningColor, {
+    double? cardSize,
+  }) {
     final isWeb = kIsWeb;
-    
+
     // Get the image URL with fallback logic (same as room page)
     String? imageUrl = hostel['imageUrl'] as String?;
     if (imageUrl == null || imageUrl.isEmpty) {
@@ -627,7 +676,7 @@ class _HostelpgPageState extends State<HostelpgPage> {
         }
       }
     }
-    
+
     if (isWeb && cardSize != null) {
       // Web: Zomato-style card, only title and address, clickable, pop-out on hover
       final double cardWidth = 320.0;
@@ -647,9 +696,10 @@ class _HostelpgPageState extends State<HostelpgPage> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
-            transform: _hoveredCardIndex == cardIndex
-                ? (Matrix4.identity()..scale(1.04))
-                : Matrix4.identity(),
+            transform:
+                _hoveredCardIndex == cardIndex
+                    ? (Matrix4.identity()..scale(1.04))
+                    : Matrix4.identity(),
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
@@ -671,18 +721,36 @@ class _HostelpgPageState extends State<HostelpgPage> {
                     topLeft: Radius.circular(18),
                     topRight: Radius.circular(18),
                   ),
-                  child: imageUrl != null && imageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          height: imageHeight,
-                          width: cardWidth,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Shimmer.fromColors(
-                            baseColor: borderColor,
-                            highlightColor: cardColor,
-                            child: Container(color: borderColor, height: imageHeight, width: cardWidth),
-                          ),
-                          errorWidget: (context, url, error) => Container(
+                  child:
+                      imageUrl != null && imageUrl.isNotEmpty
+                          ? CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            height: imageHeight,
+                            width: cardWidth,
+                            fit: BoxFit.cover,
+                            placeholder:
+                                (context, url) => Shimmer.fromColors(
+                                  baseColor: borderColor,
+                                  highlightColor: cardColor,
+                                  child: Container(
+                                    color: borderColor,
+                                    height: imageHeight,
+                                    width: cardWidth,
+                                  ),
+                                ),
+                            errorWidget:
+                                (context, url, error) => Container(
+                                  color: borderColor,
+                                  height: imageHeight,
+                                  width: cardWidth,
+                                  child: Icon(
+                                    Icons.image_not_supported_outlined,
+                                    color: textLight,
+                                    size: 40,
+                                  ),
+                                ),
+                          )
+                          : Container(
                             color: borderColor,
                             height: imageHeight,
                             width: cardWidth,
@@ -692,17 +760,6 @@ class _HostelpgPageState extends State<HostelpgPage> {
                               size: 40,
                             ),
                           ),
-                        )
-                      : Container(
-                          color: borderColor,
-                          height: imageHeight,
-                          width: cardWidth,
-                          child: Icon(
-                            Icons.image_not_supported_outlined,
-                            color: textLight,
-                            size: 40,
-                          ),
-                        ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -784,24 +841,26 @@ class _HostelpgPageState extends State<HostelpgPage> {
                       height: imageHeight,
                       width: double.infinity,
                       fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        height: imageHeight,
-                        color: borderColor,
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: accentColor,
+                      placeholder:
+                          (context, url) => Container(
+                            height: imageHeight,
+                            color: borderColor,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: accentColor,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      errorWidget: (context, url, error) => Container(
-                        height: imageHeight,
-                        color: borderColor,
-                        child: Icon(
-                          Icons.image_not_supported_outlined,
-                          color: textLight,
-                          size: 56,
-                        ),
-                      ),
+                      errorWidget:
+                          (context, url, error) => Container(
+                            height: imageHeight,
+                            color: borderColor,
+                            child: Icon(
+                              Icons.image_not_supported_outlined,
+                              color: textLight,
+                              size: 56,
+                            ),
+                          ),
                     ),
                   )
                 else
@@ -918,7 +977,9 @@ class _HostelpgPageState extends State<HostelpgPage> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: accentColor,
                             foregroundColor: Colors.white,
-                            padding: EdgeInsets.symmetric(vertical: buttonPadding),
+                            padding: EdgeInsets.symmetric(
+                              vertical: buttonPadding,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -943,83 +1004,6 @@ class _HostelpgPageState extends State<HostelpgPage> {
     }
   }
 
-  Widget _buildHostelPlaceholderCard() {
-    // Optimized sizes for web and mobile
-    final isWeb = kIsWeb;
-    final double imageHeight = isWeb ? 140.0 : 240.0;
-    final double padding = isWeb ? 16.0 : 20.0;
-    final double titleHeight = isWeb ? 18.0 : 22.0;
-    final double addressHeight = isWeb ? 14.0 : 18.0;
-    final double buttonHeight = isWeb ? 36.0 : 44.0;
-    final double spacing = isWeb ? 6.0 : 10.0;
-    final double buttonSpacing = isWeb ? 12.0 : 18.0;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF23262F),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Placeholder image
-          Container(
-            height: imageHeight,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
-            ),
-            child: Icon(
-              Icons.image_outlined,
-              color: Colors.white38,
-              size: isWeb ? 40 : 56,
-            ),
-          ),
-          // Placeholder content
-          Padding(
-            padding: EdgeInsets.all(padding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: titleHeight,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                SizedBox(height: spacing),
-                Container(
-                  height: addressHeight,
-                  width: 150,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                SizedBox(height: buttonSpacing),
-                Container(
-                  height: buttonHeight,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   void _showFilterBottomSheet(
     BuildContext context,
     String title,
@@ -1030,71 +1014,15 @@ class _HostelpgPageState extends State<HostelpgPage> {
     Color labelColor,
     Color borderColor,
   ) {
-    showModalBottomSheet(
+    showListingFilterBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder:
-          (context) => Container(
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: borderColor)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Select $title',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: labelColor,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(Icons.close_rounded, color: labelColor),
-                      ),
-                    ],
-                  ),
-                ),
-                ...options.map(
-                  (option) => ListTile(
-                    title: Text(
-                      option,
-                      style: TextStyle(
-                        color: labelColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    trailing:
-                        currentValue == option
-                            ? Icon(
-                              Icons.check_rounded,
-                              color: BuddyTheme.primaryColor,
-                            )
-                            : null,
-                    onTap: () {
-                      onChanged(option);
-                      Navigator.pop(context);
-                    },
-                  ),
-                ),
-                SizedBox(height: MediaQuery.of(context).padding.bottom + 20),
-              ],
-            ),
-          ),
+      title: title,
+      options: options,
+      currentValue: currentValue,
+      onChanged: onChanged,
+      cardColor: cardColor,
+      labelColor: labelColor,
+      borderColor: borderColor,
     );
   }
 }

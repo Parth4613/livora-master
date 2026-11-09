@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +16,7 @@ class BundleService {
   static const String _bundleUrl =
       'https://storage.googleapis.com/application-livora.appspot.com/bundles/homepage_bundle.json';
   static const String _bundleCacheKey = 'homepage_bundle_timestamp';
-  static const Duration _bundleCacheDuration = Duration(minutes: 15);
+  static const Duration _bundleCacheDuration = Duration(hours: 6);
 
   bool _bundleLoaded = false;
   DateTime? _lastBundleLoad;
@@ -36,11 +37,11 @@ class BundleService {
     try {
       // Check if we need to refresh
       if (!await _shouldRefreshBundle()) {
-        print('Bundle still fresh, skipping download');
+        debugPrint('Bundle still fresh, skipping download');
         return true;
       }
 
-      print('Downloading bundle from: $_bundleUrl');
+      debugPrint('Downloading bundle from: $_bundleUrl');
 
       // Download bundle from Cloud Storage
       final response = await http
@@ -48,7 +49,7 @@ class BundleService {
           .timeout(const Duration(seconds: 30));
 
       if (response.statusCode != 200) {
-        print('Failed to download bundle: ${response.statusCode}');
+        debugPrint('Failed to download bundle: ${response.statusCode}');
         return false;
       }
 
@@ -69,10 +70,10 @@ class BundleService {
       _bundleLoaded = true;
       _lastBundleLoad = DateTime.now();
 
-      print('Bundle loaded successfully');
+      debugPrint('Bundle loaded successfully');
       return true;
     } catch (e) {
-      print('Error loading bundle: $e');
+      debugPrint('Error loading bundle: $e');
       return false;
     }
   }
@@ -95,7 +96,9 @@ class BundleService {
           .get(const GetOptions(source: Source.cache));
 
       if (query.docs.isNotEmpty) {
-        print('Rooms loaded from bundle cache (${query.docs.length} items)');
+        debugPrint(
+          'Rooms loaded from bundle cache (${query.docs.length} items)',
+        );
         return query.docs.map((doc) {
           final data = doc.data();
           data['id'] = doc.id;
@@ -105,10 +108,10 @@ class BundleService {
       }
 
       // Fallback to server query
-      print('Bundle cache miss, falling back to server query');
+      debugPrint('Bundle cache miss, falling back to server query');
       return await _getFallbackQuery('room', limit);
     } catch (e) {
-      print('Error getting rooms from bundle: $e');
+      debugPrint('Error getting rooms from bundle: $e');
       return await _getFallbackQuery('room', limit);
     }
   }
@@ -129,7 +132,9 @@ class BundleService {
           .get(const GetOptions(source: Source.cache));
 
       if (query.docs.isNotEmpty) {
-        print('Hostels loaded from bundle cache (${query.docs.length} items)');
+        debugPrint(
+          'Hostels loaded from bundle cache (${query.docs.length} items)',
+        );
         return query.docs.map((doc) {
           final data = doc.data();
           data['key'] = doc.id;
@@ -139,7 +144,7 @@ class BundleService {
 
       return await _getFallbackQuery('hostel', limit);
     } catch (e) {
-      print('Error getting hostels from bundle: $e');
+      debugPrint('Error getting hostels from bundle: $e');
       return await _getFallbackQuery('hostel', limit);
     }
   }
@@ -160,7 +165,9 @@ class BundleService {
           .get(const GetOptions(source: Source.cache));
 
       if (query.docs.isNotEmpty) {
-        print('Services loaded from bundle cache (${query.docs.length} items)');
+        debugPrint(
+          'Services loaded from bundle cache (${query.docs.length} items)',
+        );
         return query.docs.map((doc) {
           final data = doc.data();
           data['key'] = doc.id;
@@ -170,7 +177,7 @@ class BundleService {
 
       return await _getFallbackQuery('service', limit);
     } catch (e) {
-      print('Error getting services from bundle: $e');
+      debugPrint('Error getting services from bundle: $e');
       return await _getFallbackQuery('service', limit);
     }
   }
@@ -191,7 +198,7 @@ class BundleService {
           .get(const GetOptions(source: Source.cache));
 
       if (query.docs.isNotEmpty) {
-        print(
+        debugPrint(
           'Flatmates loaded from bundle cache (${query.docs.length} items)',
         );
         return query.docs.map((doc) {
@@ -203,7 +210,7 @@ class BundleService {
 
       return await _getFallbackQuery('flatmate', limit);
     } catch (e) {
-      print('Error getting flatmates from bundle: $e');
+      debugPrint('Error getting flatmates from bundle: $e');
       return await _getFallbackQuery('flatmate', limit);
     }
   }
@@ -213,7 +220,7 @@ class BundleService {
     String type,
     int limit,
   ) async {
-    print('Executing fallback query for $type');
+    debugPrint('Executing fallback query for $type');
     final query =
         await _firestore
             .collection('listings')

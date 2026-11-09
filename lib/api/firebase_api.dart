@@ -27,7 +27,8 @@ class FirebaseApi {
   // Notification channels
   static const String _chatChannelId = 'chat_notifications';
   static const String _chatChannelName = 'Chat Messages';
-  static const String _chatChannelDescription = 'Notifications for new chat messages';
+  static const String _chatChannelDescription =
+      'Notifications for new chat messages';
 
   static const String _generalChannelId = 'general_notifications';
   static const String _generalChannelName = 'General Notifications';
@@ -64,14 +65,17 @@ class FirebaseApi {
     try {
       final user = _auth.currentUser;
       if (user != null) {
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).update({
-          'isOnline': chatRoomId != null,
-          'currentChatRoom': chatRoomId,
-          'lastSeen': FieldValue.serverTimestamp(),
-        });
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .update({
+              'isOnline': chatRoomId != null,
+              'currentChatRoom': chatRoomId,
+              'lastSeen': FieldValue.serverTimestamp(),
+            });
       }
     } catch (e) {
-      print('Error updating user online status: $e');
+      debugPrint('Error updating user online status: $e');
     }
   }
 
@@ -81,61 +85,67 @@ class FirebaseApi {
 
   // Method to reinitialize notifications if needed
   Future<void> reinitializeNotifications() async {
-    print('Reinitializing notifications...');
+    debugPrint('Reinitializing notifications...');
     _notificationsInitialized = false;
     await initNotifications();
   }
 
   Future<void> initNotifications() async {
     try {
-      print('Initializing notifications...');
-      
+      debugPrint('Initializing notifications...');
+
       // Skip mobile-specific features on web
       if (kIsWeb) {
-        print('Running on web - skipping mobile-specific notification features');
+        debugPrint(
+          'Running on web - skipping mobile-specific notification features',
+        );
         _notificationsInitialized = true;
         return;
       }
-      
+
       // Request permissions with timeout
-      final settings = await _firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-      ).timeout(const Duration(seconds: 5));
+      final settings = await _firebaseMessaging
+          .requestPermission(
+            alert: true,
+            badge: true,
+            sound: true,
+            provisional: false,
+          )
+          .timeout(const Duration(seconds: 5));
 
       if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        print('User granted permission');
+        debugPrint('User granted permission');
       } else {
-        print('User declined or has not accepted permission');
+        debugPrint('User declined or has not accepted permission');
       }
 
       // Get FCM token with timeout
       String? fCMToken;
       try {
-        fCMToken = await _firebaseMessaging.getToken().timeout(const Duration(seconds: 10));
-        print("FCM Token: $fCMToken");
+        fCMToken = await _firebaseMessaging.getToken().timeout(
+          const Duration(seconds: 10),
+        );
+        debugPrint('FCM Token obtained successfully');
       } catch (e) {
-        print('Error getting FCM token: $e');
+        debugPrint('Error getting FCM token: $e');
         fCMToken = null;
       }
 
       // Save FCM token to user's profile (non-blocking)
       if (fCMToken != null && _auth.currentUser != null) {
         _saveFCMToken(fCMToken).catchError((e) {
-          print('Error saving FCM token: $e');
+          debugPrint('Error saving FCM token: $e');
         });
       }
 
       // Create notification channels (non-blocking)
       _createNotificationChannels().catchError((e) {
-        print('Error creating notification channels: $e');
+        debugPrint('Error creating notification channels: $e');
       });
 
       // Initialize local notifications (non-blocking)
       _initializeLocalNotifications().catchError((e) {
-        print('Error initializing local notifications: $e');
+        debugPrint('Error initializing local notifications: $e');
       });
 
       // Set up message handlers (non-blocking)
@@ -151,11 +161,11 @@ class FirebaseApi {
       if (_auth.currentUser != null) {
         _setupChatMessageListeners();
       }
-      
-      print('Notifications initialized successfully');
+
+      debugPrint('Notifications initialized successfully');
       _notificationsInitialized = true;
     } catch (e) {
-      print('Error initializing notifications: $e');
+      debugPrint('Error initializing notifications: $e');
       _notificationsInitialized = false;
       // Don't rethrow - let the app continue without notifications
     }
@@ -165,10 +175,10 @@ class FirebaseApi {
     try {
       // Skip on web platform
       if (kIsWeb) {
-        print('Skipping notification channel creation on web');
+        debugPrint('Skipping notification channel creation on web');
         return;
       }
-      
+
       // Chat notifications channel (high priority)
       final androidChatChannel = AndroidNotificationChannel(
         _chatChannelId,
@@ -194,16 +204,20 @@ class FirebaseApi {
 
       // Create channels
       await _localNotifications
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.createNotificationChannel(androidChatChannel);
 
       await _localNotifications
-          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
           ?.createNotificationChannel(androidGeneralChannel);
-          
-      print('Notification channels created successfully');
+
+      debugPrint('Notification channels created successfully');
     } catch (e) {
-      print('Error creating notification channels: $e');
+      debugPrint('Error creating notification channels: $e');
     }
   }
 
@@ -211,17 +225,17 @@ class FirebaseApi {
     try {
       // Skip on web platform
       if (kIsWeb) {
-        print('Skipping local notifications initialization on web');
+        debugPrint('Skipping local notifications initialization on web');
         return;
       }
-      
+
       const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
       const iosInit = DarwinInitializationSettings(
         requestAlertPermission: true,
         requestBadgePermission: true,
         requestSoundPermission: true,
       );
-      
+
       const initializationSettings = InitializationSettings(
         android: androidInit,
         iOS: iosInit,
@@ -231,10 +245,10 @@ class FirebaseApi {
         initializationSettings,
         onDidReceiveNotificationResponse: _onNotificationTapped,
       );
-      
-      print('Local notifications initialized successfully');
+
+      debugPrint('Local notifications initialized successfully');
     } catch (e) {
-      print('Error initializing local notifications: $e');
+      debugPrint('Error initializing local notifications: $e');
     }
   }
 
@@ -242,23 +256,24 @@ class FirebaseApi {
     try {
       // Skip FCM token saving on web platform
       if (kIsWeb) {
-        print('Skipping FCM token saving on web');
+        debugPrint('Skipping FCM token saving on web');
         return;
       }
-      
+
       final user = _auth.currentUser;
       if (user != null) {
         // Save to Realtime Database with timeout
-        await _database.child('users').child(user.uid).update({
-          'fcmToken': token,
-          'lastTokenUpdate': DateTime.now().millisecondsSinceEpoch,
-        }).timeout(const Duration(seconds: 5));
+        await _database
+            .child('users')
+            .child(user.uid)
+            .update({
+              'fcmToken': token,
+              'lastTokenUpdate': DateTime.now().millisecondsSinceEpoch,
+            })
+            .timeout(const Duration(seconds: 5));
 
         // Save to Firestore for Cloud Functions
-        await FirebaseFirestore.instance
-            .collection('users')
-            .doc(user.uid)
-            .set({
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
           'fcmToken': token,
           'lastTokenUpdate': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
@@ -266,11 +281,11 @@ class FirebaseApi {
         // Save to SharedPreferences for offline access
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('fcm_token', token);
-        
-        print('FCM token saved successfully');
+
+        debugPrint('FCM token saved successfully');
       }
     } catch (e) {
-      print('Error saving FCM token: $e');
+      debugPrint('Error saving FCM token: $e');
       // Don't rethrow - this is not critical for app functionality
     }
   }
@@ -279,10 +294,10 @@ class FirebaseApi {
     try {
       // Skip on web platform
       if (kIsWeb) {
-        print('Skipping message handlers setup on web');
+        debugPrint('Skipping message handlers setup on web');
         return;
       }
-      
+
       // Handle foreground messages
       FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
 
@@ -290,26 +305,31 @@ class FirebaseApi {
       FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
 
       // Handle notification taps when app is terminated
-      FirebaseMessaging.instance.getInitialMessage().then((initialMessage) {
-        if (initialMessage != null) {
-          _handleNotificationTap(initialMessage);
-        }
-      }).catchError((e) {
-        print('Error getting initial message: $e');
-      });
+      FirebaseMessaging.instance
+          .getInitialMessage()
+          .then((initialMessage) {
+            if (initialMessage != null) {
+              _handleNotificationTap(initialMessage);
+            }
+          })
+          .catchError((e) {
+            debugPrint('Error getting initial message: $e');
+          });
 
-      print('Message handlers set up successfully');
+      debugPrint('Message handlers set up successfully');
     } catch (e) {
-      print('Error setting up message handlers: $e');
+      debugPrint('Error setting up message handlers: $e');
     }
   }
 
   void _handleForegroundMessage(RemoteMessage message) {
-    print('Got a message whilst in the foreground!');
-    print('Message data: ${message.data}');
+    debugPrint('Got a message whilst in the foreground!');
+    debugPrint('Message data: ${message.data}');
 
     if (message.notification != null) {
-      print('Message also contained a notification: ${message.notification}');
+      debugPrint(
+        'Message also contained a notification: ${message.notification}',
+      );
     }
 
     // Handle chat messages specifically
@@ -369,8 +389,8 @@ class FirebaseApi {
   }
 
   void _handleNotificationTap(RemoteMessage message) {
-    print('Notification tapped: ${message.data}');
-    
+    debugPrint('Notification tapped: ${message.data}');
+
     final data = message.data;
     if (data['type'] == 'chat_message') {
       _navigateToChat(data);
@@ -379,8 +399,8 @@ class FirebaseApi {
   }
 
   void _onNotificationTapped(NotificationResponse response) {
-    print('Local notification tapped: ${response.payload}');
-    
+    debugPrint('Local notification tapped: ${response.payload}');
+
     if (response.payload != null) {
       final data = json.decode(response.payload!);
       if (data['type'] == 'chat_message') {
@@ -392,15 +412,12 @@ class FirebaseApi {
   void _navigateToChat(Map<String, dynamic> data) {
     final senderId = data['senderId'];
     final senderName = data['senderName'] ?? 'User';
-    
+
     if (senderId != null && navigatorKey.currentState != null) {
       // Navigate to chat screen
       navigatorKey.currentState!.pushNamed(
         '/chat',
-        arguments: {
-          'otherUserId': senderId,
-          'otherUserName': senderName,
-        },
+        arguments: {'otherUserId': senderId, 'otherUserName': senderName},
       );
     }
   }
@@ -438,9 +455,10 @@ class FirebaseApi {
             icon: '@mipmap/ic_launcher',
             color: const Color(0xFF3B82F6),
             enableVibration: settings['vibrationEnabled'],
-            vibrationPattern: settings['vibrationEnabled'] 
-                ? Int64List.fromList([0, 250, 250, 250])
-                : null,
+            vibrationPattern:
+                settings['vibrationEnabled']
+                    ? Int64List.fromList([0, 250, 250, 250])
+                    : null,
             category: AndroidNotificationCategory.message,
             styleInformation: BigTextStyleInformation(message),
             groupKey: 'chat_messages',
@@ -464,7 +482,7 @@ class FirebaseApi {
         }),
       );
     } catch (e) {
-      print('Error showing notification: $e');
+      debugPrint('Error showing notification: $e');
     }
   }
 
@@ -472,78 +490,100 @@ class FirebaseApi {
     try {
       // Skip on web platform
       if (kIsWeb) {
-        print('Skipping chat message listeners setup on web');
+        debugPrint('Skipping chat message listeners setup on web');
         return;
       }
-      
+
       final user = _auth.currentUser;
       if (user == null) return;
 
-      _database.child('chat_rooms').onValue.listen(
-        (event) async {
-          if (event.snapshot.value != null) {
-            final chatRooms = event.snapshot.value as Map<dynamic, dynamic>;
-            for (final entry in chatRooms.entries) {
-              final chatRoomId = entry.key;
-              final chatRoomData = entry.value;
-              if (chatRoomData is Map) {
-                final metadata = chatRoomData['metadata'] as Map<dynamic, dynamic>?;
-                if (metadata != null) {
-                  final participants = Map<String, dynamic>.from(metadata['participants'] ?? {});
-                  if (participants[user.uid] == true) {
-                    final lastSenderId = metadata['lastSenderId'] as String?;
-                    final lastMessage = metadata['lastMessage'] as String?;
-                    final lastMessageTime = metadata['lastMessageTime'] as int?;
-                    
-                    // Only show notification if:
-                    // 1. Last sender is not the current user (not our own message)
-                    // 2. Message is recent (within last 10 seconds)
-                    // 3. User is not currently in this chat
-                    if (lastSenderId != null && 
-                        lastSenderId != user.uid && 
-                        lastMessageTime != null && 
-                        DateTime.now().millisecondsSinceEpoch - lastMessageTime < 10000 &&
-                        !_isUserInChat(chatRoomId.toString())) {
-                      
-                      // Fetch sender's username from Firestore
-                      String senderName = 'User';
-                      try {
-                        final doc = await FirebaseFirestore.instance.collection('users').doc(lastSenderId).get();
-                        if (doc.exists) {
-                          final data = doc.data();
-                          senderName = data?['username'] ?? data?['displayName'] ?? 'User';
-                        }
-                      } catch (_) {}
-                      
-                      print('Showing notification for message from $senderName: $lastMessage');
-                      _checkAndShowNotification(
-                        senderId: lastSenderId,
-                        senderName: senderName,
-                        message: lastMessage ?? 'New message',
-                        chatRoomId: chatRoomId.toString(),
+      // PERFORMANCE FIX: Listen only to chat rooms where this user is a participant
+      // instead of downloading the entire chat_rooms node
+      _database
+          .child('chat_rooms')
+          .orderByChild('metadata/participants/${user.uid}')
+          .equalTo(true)
+          .onValue
+          .listen(
+            (event) async {
+              if (event.snapshot.value != null) {
+                final chatRooms = event.snapshot.value as Map<dynamic, dynamic>;
+                for (final entry in chatRooms.entries) {
+                  final chatRoomId = entry.key;
+                  final chatRoomData = entry.value;
+                  if (chatRoomData is Map) {
+                    final metadata =
+                        chatRoomData['metadata'] as Map<dynamic, dynamic>?;
+                    if (metadata != null) {
+                      final participants = Map<String, dynamic>.from(
+                        metadata['participants'] ?? {},
                       );
+                      if (participants[user.uid] == true) {
+                        final lastSenderId =
+                            metadata['lastSenderId'] as String?;
+                        final lastMessage = metadata['lastMessage'] as String?;
+                        final lastMessageTime =
+                            metadata['lastMessageTime'] as int?;
+
+                        // Only show notification if:
+                        // 1. Last sender is not the current user (not our own message)
+                        // 2. Message is recent (within last 10 seconds)
+                        // 3. User is not currently in this chat
+                        if (lastSenderId != null &&
+                            lastSenderId != user.uid &&
+                            lastMessageTime != null &&
+                            DateTime.now().millisecondsSinceEpoch -
+                                    lastMessageTime <
+                                10000 &&
+                            !_isUserInChat(chatRoomId.toString())) {
+                          // Fetch sender's username from Firestore
+                          String senderName = 'User';
+                          try {
+                            final doc =
+                                await FirebaseFirestore.instance
+                                    .collection('users')
+                                    .doc(lastSenderId)
+                                    .get();
+                            if (doc.exists) {
+                              final data = doc.data();
+                              senderName =
+                                  data?['username'] ??
+                                  data?['displayName'] ??
+                                  'User';
+                            }
+                          } catch (_) {}
+
+                          debugPrint(
+                            'Showing notification for message in $chatRoomId',
+                          );
+                          _checkAndShowNotification(
+                            senderId: lastSenderId,
+                            senderName: senderName,
+                            message: lastMessage ?? 'New message',
+                            chatRoomId: chatRoomId.toString(),
+                          );
+                        }
+                      }
                     }
                   }
                 }
               }
-            }
-          }
-        },
-        onError: (error) {
-          print('Error listening to chat rooms: $error');
-        },
-      );
-      
-      print('Chat message listeners set up successfully');
+            },
+            onError: (error) {
+              debugPrint('Error listening to chat rooms: $error');
+            },
+          );
+
+      debugPrint('Chat message listeners set up successfully');
     } catch (e) {
-      print('Error setting up chat message listeners: $e');
+      debugPrint('Error setting up chat message listeners: $e');
     }
   }
 
   void _handleAuthStateChange(User? user) {
     if (user != null) {
       // User signed in
-      print('User signed in: ${user.uid}');
+      debugPrint('User signed in: ${user.uid}');
       // Get and save FCM token for the new user
       _firebaseMessaging.getToken().then((token) {
         if (token != null) {
@@ -552,59 +592,11 @@ class FirebaseApi {
       });
     } else {
       // User signed out
-      print('User signed out');
+      debugPrint('User signed out');
       setCurrentChatRoom(null);
       setChatScreenState(false);
       clearAllNotifications();
     }
-  }
-
-  // Add FCM foreground handler
-  void setupFCMForegroundHandler() {
-    // Skip on web platform
-    if (kIsWeb) {
-      print('Skipping FCM foreground handler setup on web');
-      return;
-    }
-    
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      print('FCM message received in foreground: ${message.data}');
-      
-      // Don't show notification if user is in chat screen with the sender
-      if (_isInChatScreen && _currentChatRoomId != null) {
-        final senderId = message.data['senderId'];
-        if (senderId != null && _currentChatRoomId!.contains(senderId)) {
-          print('Skipping notification - user is in chat with sender');
-          return;
-        }
-      }
-      
-      if (message.notification != null) {
-        _localNotifications.show(
-          _chatNotificationId + (message.data['senderId']?.hashCode ?? 0),
-          message.notification!.title,
-          message.notification!.body,
-          NotificationDetails(
-            android: AndroidNotificationDetails(
-              _chatChannelId,
-              _chatChannelName,
-              channelDescription: _chatChannelDescription,
-              importance: Importance.max,
-              priority: Priority.high,
-              icon: '@mipmap/ic_launcher',
-              color: const Color(0xFF3B82F6),
-              enableVibration: true,
-              vibrationPattern: Int64List.fromList([0, 250, 250, 250]),
-            ),
-            iOS: const DarwinNotificationDetails(
-              presentAlert: true,
-              presentBadge: true,
-              presentSound: true,
-            ),
-          ),
-        );
-      }
-    });
   }
 
   // Public methods for external use
@@ -615,12 +607,12 @@ class FirebaseApi {
     required String chatRoomId,
   }) async {
     try {
-      print('Sending chat notification to $receiverId');
-      
+      debugPrint('Sending chat notification to $receiverId');
+
       // Send notification directly via Cloud Function without saving to Firestore
       final functions = FirebaseFunctions.instance;
       final callable = functions.httpsCallable('sendChatNotification');
-      
+
       await callable.call({
         'receiverId': receiverId,
         'senderId': _auth.currentUser?.uid,
@@ -628,10 +620,10 @@ class FirebaseApi {
         'message': message,
         'chatRoomId': chatRoomId,
       });
-      
-      print('Chat notification sent successfully');
+
+      debugPrint('Chat notification sent successfully');
     } catch (e) {
-      print('Error in sendChatNotification: $e');
+      debugPrint('Error in sendChatNotification: $e');
     }
   }
 
@@ -642,26 +634,33 @@ class FirebaseApi {
   }) async {
     final user = _auth.currentUser;
     if (user != null) {
-      await _database.child('users').child(user.uid).update({
-        'notificationSettings': {
-          'chatNotifications': chatNotifications,
-          'soundEnabled': soundEnabled,
-          'vibrationEnabled': vibrationEnabled,
-        },
-      });
+      // Write to Firestore user_settings
+      await FirebaseFirestore.instance
+          .collection('user_settings')
+          .doc(user.uid)
+          .set({
+            'notifications_enabled': chatNotifications,
+            'sound_enabled': soundEnabled,
+            'vibration_enabled': vibrationEnabled,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
     }
   }
 
   Future<Map<String, dynamic>> getUserNotificationSettings() async {
     final user = _auth.currentUser;
     if (user != null) {
-      final doc = await FirebaseFirestore.instance.collection('user_settings').doc(user.uid).get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('user_settings')
+              .doc(user.uid)
+              .get();
       if (doc.exists) {
         final data = doc.data();
         return {
           'chatNotifications': data?['notifications_enabled'] ?? true,
-          'soundEnabled': true, // You can extend this if you add more settings
-          'vibrationEnabled': true,
+          'soundEnabled': data?['sound_enabled'] ?? true,
+          'vibrationEnabled': data?['vibration_enabled'] ?? true,
         };
       }
     }
@@ -676,10 +675,10 @@ class FirebaseApi {
   Future<void> clearAllNotifications() async {
     // Skip on web platform
     if (kIsWeb) {
-      print('Skipping clear all notifications on web');
+      debugPrint('Skipping clear all notifications on web');
       return;
     }
-    
+
     await _localNotifications.cancelAll();
   }
 
@@ -687,10 +686,10 @@ class FirebaseApi {
   Future<void> clearChatNotifications(String senderId) async {
     // Skip on web platform
     if (kIsWeb) {
-      print('Skipping clear chat notifications on web');
+      debugPrint('Skipping clear chat notifications on web');
       return;
     }
-    
+
     await _localNotifications.cancel(_chatNotificationId + senderId.hashCode);
   }
 
@@ -705,30 +704,32 @@ class FirebaseApi {
     // This would need to be implemented based on your app's requirements
   }
 
-  // Method to show test notification
+  /// Sends a local test notification to verify notification permissions and channel settings.
   Future<void> showTestNotification() async {
-    try {
-      // Skip on web platform
-      if (kIsWeb) {
-        print('Skipping test notification on web');
-        return;
-      }
-      
-      print('Calling test notification Cloud Function...');
-      
-      // Call the deployed Cloud Function
-      final functions = FirebaseFunctions.instance;
-      final callable = functions.httpsCallable('testNotification');
-      
-      final result = await callable.call({
-        'userId': _auth.currentUser?.uid,
-        'userName': _auth.currentUser?.displayName ?? 'Test User',
-      });
-      
-      print('Test notification Cloud Function called successfully: ${result.data}');
-    } catch (e) {
-      print('Error calling test notification Cloud Function: $e');
-      rethrow;
+    if (kIsWeb) {
+      debugPrint('Local notifications not supported on web platform');
+      return;
     }
+
+    await _localNotifications.show(
+      9999,
+      'Test Notification',
+      'This is a test notification from Livora!',
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _generalChannelId,
+          _generalChannelName,
+          channelDescription: _generalChannelDescription,
+          importance: Importance.high,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentAlert: true,
+          presentBadge: true,
+          presentSound: true,
+        ),
+      ),
+    );
   }
 }

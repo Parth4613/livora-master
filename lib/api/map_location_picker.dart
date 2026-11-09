@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../utils/location_permission_helper.dart';
+import '../widgets/maps/adaptive_map_view.dart';
+import '../widgets/maps/maplibre_models.dart';
 
 class MapLocationPicker extends StatefulWidget {
   final LatLng? initialLocation;
   final bool showRadiusPicker;
-  const MapLocationPicker({super.key, this.initialLocation, this.showRadiusPicker = false});
+  const MapLocationPicker({
+    super.key,
+    this.initialLocation,
+    this.showRadiusPicker = false,
+  });
 
   @override
   _MapLocationPickerState createState() => _MapLocationPickerState();
@@ -15,7 +21,6 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
   LatLng? _pickedLocation;
   LatLng? _mapCenter;
   double _radius = 3.0;
-  bool _showRadiusSheet = false;
   bool _showConfirmButton = false;
 
   @override
@@ -27,7 +32,8 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
   Future<void> _initLocation() async {
     // Set a default location immediately for faster loading
     setState(() {
-      _mapCenter = widget.initialLocation ?? LatLng(18.5204, 73.8567); // Default: Pune
+      _mapCenter =
+          widget.initialLocation ?? LatLng(18.5204, 73.8567); // Default: Pune
     });
 
     // If we have an initial location, no need to get current position
@@ -43,7 +49,7 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
     try {
       // Use the helper to get current location with proper permission handling
       final position = await LocationPermissionHelper.getCurrentLocation();
-      
+
       if (position != null && mounted) {
         setState(() {
           _mapCenter = LatLng(position.latitude, position.longitude);
@@ -99,14 +105,25 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                     children: [
                       const Icon(Icons.pin_drop, color: Colors.white),
                       const SizedBox(width: 8),
-                      Text('Set Search Radius', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+                      Text(
+                        'Set Search Radius',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 20,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 24),
                   Center(
                     child: Text(
                       'Radius: ${tempRadius.round()} km',
-                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w500),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   SliderTheme(
@@ -132,16 +149,26 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       icon: const Icon(Icons.check, color: Colors.white),
-                      label: const Text('Confirm', style: TextStyle(color: Colors.white)),
+                      label: const Text(
+                        'Confirm',
+                        style: TextStyle(color: Colors.white),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.orange,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       onPressed: () {
-                        this.setState(() => _radius = tempRadius); // Update main widget's state
+                        this.setState(
+                          () => _radius = tempRadius,
+                        ); // Update main widget's state
                         Navigator.pop(context);
-                        Navigator.of(this.context).pop({'location': _pickedLocation, 'radius': tempRadius});
+                        Navigator.of(this.context).pop({
+                          'location': _pickedLocation,
+                          'radius': tempRadius,
+                        });
                       },
                     ),
                   ),
@@ -166,22 +193,26 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
       appBar: AppBar(title: Text('Pick Location')),
       body: Stack(
         children: [
-          GoogleMap(
-            initialCameraPosition: CameraPosition(
-              target: _mapCenter!,
-              zoom: 11,
+          AdaptiveMapView(
+            initialCenter: MapCoordinates(
+              _mapCenter!.latitude,
+              _mapCenter!.longitude,
             ),
-            onTap: _onPinDropped,
-            myLocationEnabled: false, // Disable My Location layer to prevent permission errors
-            myLocationButtonEnabled: false, // Disable My Location button
-            markers: _pickedLocation == null
-                ? {}
-                : {
-                    Marker(
-                      markerId: MarkerId('picked'),
-                      position: _pickedLocation!,
-                    ),
-                  },
+            initialZoom: 11,
+            isPicker: true,
+            circle:
+                widget.showRadiusPicker && _pickedLocation != null
+                    ? MapCircleData(
+                      center: MapCoordinates(
+                        _pickedLocation!.latitude,
+                        _pickedLocation!.longitude,
+                      ),
+                      radiusMeters: _radius * 1000,
+                    )
+                    : null,
+            onLocationPicked: (coords) {
+              _onPinDropped(LatLng(coords.latitude, coords.longitude));
+            },
           ),
           // Current location button
           Positioned(
@@ -192,7 +223,10 @@ class _MapLocationPickerState extends State<MapLocationPicker> {
               backgroundColor: Colors.green,
               child: Icon(Icons.my_location, color: Colors.white),
               onPressed: () async {
-                final hasPermission = await LocationPermissionHelper.requestLocationPermission(context);
+                final hasPermission =
+                    await LocationPermissionHelper.requestLocationPermission(
+                      context,
+                    );
                 if (hasPermission) {
                   _getCurrentLocationInBackground();
                 }

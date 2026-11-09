@@ -10,8 +10,9 @@ class OptimizedPaginatedList<T> extends StatefulWidget {
     int pageSize,
     Map<String, dynamic>? filters,
     DocumentSnapshot? lastDocument,
-  }) dataFetcher;
-  
+  })
+  dataFetcher;
+
   final Widget Function(T item, int index) itemBuilder;
   final Widget Function()? emptyStateBuilder;
   final Widget Function(String error)? errorStateBuilder;
@@ -37,7 +38,8 @@ class OptimizedPaginatedList<T> extends StatefulWidget {
   });
 
   @override
-  State<OptimizedPaginatedList<T>> createState() => _OptimizedPaginatedListState<T>();
+  State<OptimizedPaginatedList<T>> createState() =>
+      _OptimizedPaginatedListState<T>();
 }
 
 class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
@@ -47,7 +49,8 @@ class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
   DocumentSnapshot? _lastDocument;
   String? _error;
   final ScrollController _scrollController = ScrollController();
-  final PerformanceMonitorService _performanceMonitor = PerformanceMonitorService();
+  final PerformanceMonitorService _performanceMonitor =
+      PerformanceMonitorService();
 
   @override
   void initState() {
@@ -80,7 +83,7 @@ class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
 
     try {
       _performanceMonitor.startOperation('paginated_list_initial_load');
-      
+
       final result = await widget.dataFetcher(
         pageSize: widget.pageSize,
         filters: widget.initialFilters,
@@ -96,7 +99,10 @@ class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
         _isLoading = false;
       });
     } catch (e) {
-      _performanceMonitor.recordError('paginated_list_initial_load', e.toString());
+      _performanceMonitor.recordError(
+        'paginated_list_initial_load',
+        e.toString(),
+      );
       setState(() {
         _error = e.toString();
         _isLoading = false;
@@ -113,7 +119,7 @@ class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
 
     try {
       _performanceMonitor.startOperation('paginated_list_load_more');
-      
+
       final result = await widget.dataFetcher(
         pageSize: widget.pageSize,
         filters: widget.initialFilters,
@@ -175,9 +181,7 @@ class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
 
     if (_items.isEmpty && _isLoading) {
       return widget.loadingBuilder?.call() ??
-          const Center(
-            child: CircularProgressIndicator(),
-          );
+          const Center(child: CircularProgressIndicator());
     }
 
     if (_items.isEmpty) {
@@ -217,9 +221,7 @@ class _OptimizedPaginatedListState<T> extends State<OptimizedPaginatedList<T>> {
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.all(16.0),
-        child: Center(
-          child: CircularProgressIndicator(),
-        ),
+        child: Center(child: CircularProgressIndicator()),
       );
     }
     return const SizedBox.shrink();
@@ -246,12 +248,16 @@ class OptimizedRoomList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptimizedPaginatedList<Map<String, dynamic>>(
-      dataFetcher: ({int pageSize = 20, Map<String, dynamic>? filters, DocumentSnapshot? lastDocument}) => 
-        OptimizedDataService().getRoomsPaginated(
-          pageSize: pageSize,
-          filters: filters,
-          lastDocument: lastDocument,
-        ),
+      dataFetcher:
+          ({
+            int pageSize = 20,
+            Map<String, dynamic>? filters,
+            DocumentSnapshot? lastDocument,
+          }) => OptimizedDataService().getRoomsPaginated(
+            pageSize: pageSize,
+            filters: filters,
+            lastDocument: lastDocument,
+          ),
       itemBuilder: itemBuilder,
       emptyStateBuilder: emptyStateBuilder,
       errorStateBuilder: errorStateBuilder,
@@ -281,12 +287,16 @@ class OptimizedHostelList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptimizedPaginatedList<Map<String, dynamic>>(
-      dataFetcher: ({int pageSize = 20, Map<String, dynamic>? filters, DocumentSnapshot? lastDocument}) => 
-        OptimizedDataService().getHostelsPaginated(
-          pageSize: pageSize,
-          filters: filters,
-          lastDocument: lastDocument,
-        ),
+      dataFetcher:
+          ({
+            int pageSize = 20,
+            Map<String, dynamic>? filters,
+            DocumentSnapshot? lastDocument,
+          }) => OptimizedDataService().getHostelsPaginated(
+            pageSize: pageSize,
+            filters: filters,
+            lastDocument: lastDocument,
+          ),
       itemBuilder: itemBuilder,
       emptyStateBuilder: emptyStateBuilder,
       errorStateBuilder: errorStateBuilder,
@@ -316,12 +326,16 @@ class OptimizedServiceList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptimizedPaginatedList<Map<String, dynamic>>(
-      dataFetcher: ({int pageSize = 20, Map<String, dynamic>? filters, DocumentSnapshot? lastDocument}) => 
-        OptimizedDataService().getServicesPaginated(
-          pageSize: pageSize,
-          filters: filters,
-          lastDocument: lastDocument,
-        ),
+      dataFetcher:
+          ({
+            int pageSize = 20,
+            Map<String, dynamic>? filters,
+            DocumentSnapshot? lastDocument,
+          }) => OptimizedDataService().getServicesPaginated(
+            pageSize: pageSize,
+            filters: filters,
+            lastDocument: lastDocument,
+          ),
       itemBuilder: itemBuilder,
       emptyStateBuilder: emptyStateBuilder,
       errorStateBuilder: errorStateBuilder,
@@ -351,12 +365,16 @@ class OptimizedFlatmateList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OptimizedPaginatedList<Map<String, dynamic>>(
-      dataFetcher: ({int pageSize = 20, Map<String, dynamic>? filters, DocumentSnapshot? lastDocument}) => 
-        OptimizedDataService().getFlatmatesPaginated(
-          pageSize: pageSize,
-          filters: filters,
-          lastDocument: lastDocument,
-        ),
+      dataFetcher:
+          ({
+            int pageSize = 20,
+            Map<String, dynamic>? filters,
+            DocumentSnapshot? lastDocument,
+          }) => OptimizedDataService().getFlatmatesPaginated(
+            pageSize: pageSize,
+            filters: filters,
+            lastDocument: lastDocument,
+          ),
       itemBuilder: itemBuilder,
       emptyStateBuilder: emptyStateBuilder,
       errorStateBuilder: errorStateBuilder,
@@ -393,7 +411,7 @@ class OptimizedImageList extends StatelessWidget {
       itemCount: imageUrls.length,
       itemBuilder: (context, index) {
         final url = imageUrls[index];
-        
+
         if (itemBuilder != null) {
           return itemBuilder!(url, index);
         }

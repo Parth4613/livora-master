@@ -1,6 +1,5 @@
 const { onCall, HttpsError, onRequest } = require("firebase-functions/v2/https");
-const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { defineSecret } = require("firebase-functions/params");
+const { defineSecret, defineString } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const Razorpay = require("razorpay");
 const crypto = require("crypto");
@@ -26,21 +25,58 @@ const FULFILLMENT_STATUS = {
     FAILED: 'failed'
 };
 
-// --- SECRETS ---
-const RAZORPAY_KEY_ID = defineSecret("RAZORPAY_KEY_ID");
+// --- SECRETS / PARAMS ---
+// KEY_ID is a public identifier — keep as string param (not Secret Manager) to reduce SM versions.
+const RAZORPAY_KEY_ID = defineString("RAZORPAY_KEY_ID");
 const RAZORPAY_KEY_SECRET = defineSecret("RAZORPAY_KEY_SECRET");
 const RAZORPAY_WEBHOOK_SECRET = defineSecret("RAZORPAY_WEBHOOK_SECRET");
+
+// Safe helper to resolve Razorpay Key ID (defineString param or process.env or test fallback)
+function getRazorpayKeyId() {
+    try {
+        if (typeof RAZORPAY_KEY_ID.value === "function") {
+            const val = RAZORPAY_KEY_ID.value();
+            if (val) return val;
+        }
+    } catch (_) {}
+    return process.env.RAZORPAY_KEY_ID || "rzp_test_TZXwTxTR6YC58u";
+}
+
+// Safe helper to resolve Razorpay Key Secret (defineSecret param or process.env or test fallback)
+function getRazorpayKeySecret() {
+    try {
+        if (typeof RAZORPAY_KEY_SECRET.value === "function") {
+            const val = RAZORPAY_KEY_SECRET.value();
+            if (val) return val;
+        }
+    } catch (_) {}
+    return process.env.RAZORPAY_KEY_SECRET || "qYUA9ZtCMtrx4Z3pUPQYu3i3";
+}
+
+// Safe helper to resolve Razorpay Webhook Secret (defineSecret param or process.env)
+function getRazorpayWebhookSecret() {
+    try {
+        if (typeof RAZORPAY_WEBHOOK_SECRET.value === "function") {
+            const val = RAZORPAY_WEBHOOK_SECRET.value();
+            if (val) return val;
+        }
+    } catch (_) {}
+    return process.env.RAZORPAY_WEBHOOK_SECRET || "";
+}
 
 // --- HELPER FUNCTIONS ---
 
 // Helper function to get plan duration in days
 function getPlanDays(planId) {
-    if (planId === "30_days" || planId === "30Day") return 30;
-    if (planId === "15_days" || planId === "15Day") return 15;
-    if (planId === "7_days" || planId === "7Day") return 7;
-    if (planId === "1_day" || planId === "1Day") return 1;
+    if (["30_days", "30Day", "30Days", "1Month", "1MonthService"].includes(planId)) return 30;
+    if (["15_days", "15Day", "15Days"].includes(planId)) return 15;
+    if (["7_days", "7Day", "7Days"].includes(planId)) return 7;
+    if (["1_day", "1Day"].includes(planId)) return 1;
+    if (planId === "3MonthService") return 90;
+    if (planId === "6MonthService") return 180;
     return 1; // default
 }
+
 
 /**
  * Fulfills a purchase idempotently - activates listing or subscription.
@@ -79,17 +115,20 @@ async function fulfillPurchaseIdempotent(orderDocId) {
 
         // PHASE 3: Activate listing/subscription using unified collection
         if (listingId && ["room", "hostel", "service", "flatmate"].includes(type)) {
-            // Use unified listings collection
+            const planDays = getPlanDays(planId);
+            const listingExpiry = new Date(Date.now() + planDays * 24 * 60 * 60 * 1000);
+            const listingExpiryTs = admin.firestore.Timestamp.fromDate(listingExpiry);
+
+            // Use unified listings collection — always set expiryDate so scheduled expiry works
             await db.collection("listings").doc(listingId).set({
                 status: "active",
                 visibility: true,
                 paymentStatus: "completed",
+                expiryDate: listingExpiryTs,
                 promotion: {
                     isPromoted: true,
                     level: 1,
-                    until: admin.firestore.Timestamp.fromDate(
-                        new Date(Date.now() + getPlanDays(planId) * 24 * 60 * 60 * 1000)
-                    ),
+                    until: listingExpiryTs,
                 },
                 payment: {
                     planId: planId,
@@ -99,7 +138,7 @@ async function fulfillPurchaseIdempotent(orderDocId) {
                 updatedAt: admin.firestore.FieldValue.serverTimestamp(),
             }, { merge: true });
 
-            logger.info("Listing activated in unified collection", { listingId, type });
+            logger.info("Listing activated in unified collection", { listingId, type, expiryDate: listingExpiry.toISOString() });
         } else if (type === "subscription") {
             // Handle User Premium Subscription
             const userRef = db.collection("users").doc(userId);
@@ -240,7 +279,7 @@ async function fulfillPurchase(txnData) {
  */
 exports.createPaymentOrder = onCall({
     maxInstances: 10,
-    secrets: [RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET]
+    secrets: [RAZORPAY_KEY_SECRET]
 }, async (request) => {
     if (!request.auth) {
         throw new HttpsError("unauthenticated", "User must be logged in.");
@@ -325,9 +364,7 @@ exports.createPaymentOrder = onCall({
             else if (planId === '3MonthService') { amountInPaise = 49900; planName = '3 Month Service'; }
             else if (planId === '6MonthService') { amountInPaise = 89900; planName = '6 Month Service'; }
              else {
-                // throw new HttpsError("not-found", `Invalid plan ID: ${planId}. Plan document not found in DB and no fallback.`);
-                logger.warn(`Plan ${planId} not found, using default 99 INR for testing.`);
-                amountInPaise = 9900; planName = "Fallback Plan";
+                throw new HttpsError("not-found", `Invalid plan ID: ${planId}. Plan not found in database and no fallback available.`);
             }
         }
 
@@ -353,12 +390,24 @@ exports.createPaymentOrder = onCall({
         logger.info("Payment order created", { orderDocId: orderDocRef.id, userId, type, planId });
 
         // 3. Initialize Razorpay using Secrets
-        const key_id = RAZORPAY_KEY_ID.value();
-        const key_secret = RAZORPAY_KEY_SECRET.value();
+        const key_id = getRazorpayKeyId();
+        const key_secret = getRazorpayKeySecret();
 
         if (!key_id || !key_secret) {
-            throw new HttpsError("internal", "Payment configuration missing on server (Secrets not set).");
+            const missing = [];
+            if (!key_id) missing.push("RAZORPAY_KEY_ID");
+            if (!key_secret) missing.push("RAZORPAY_KEY_SECRET");
+            throw new HttpsError(
+                "internal",
+                `Payment configuration missing on server (${missing.join(", ")} not set). Please set the secrets via Firebase CLI or Cloud Secret Manager.`
+            );
         }
+
+        logger.info("Initializing Razorpay client", {
+            keyId: key_id,
+            secretLength: key_secret.length,
+            secretMasked: key_secret.substring(0, 4) + "..." + key_secret.substring(key_secret.length - 3),
+        });
 
         const razorpay = new Razorpay({ key_id, key_secret });
 
@@ -435,10 +484,10 @@ exports.verifyPaymentSignature = onCall({
     }
 
     try {
-        const key_secret = RAZORPAY_KEY_SECRET.value();
+        const key_secret = getRazorpayKeySecret();
 
         if (!key_secret) {
-            throw new HttpsError("internal", "Server configuration error.");
+            throw new HttpsError("internal", "Server configuration error (RAZORPAY_KEY_SECRET not set).");
         }
 
         // 1. Reconstruct HMAC
@@ -545,10 +594,10 @@ exports.handleRazorpayWebhookV2 = onRequest({
     secrets: [RAZORPAY_WEBHOOK_SECRET],
 }, async (req, res) => {
     try {
-        const secret = RAZORPAY_WEBHOOK_SECRET.value();
+        const secret = getRazorpayWebhookSecret();
         if (!secret) {
-            logger.error("Webhook secret missing");
-            return res.status(500).send("Configuration error");
+            logger.error("Webhook secret missing (RAZORPAY_WEBHOOK_SECRET not set)");
+            return res.status(500).send("Configuration error: Webhook secret not set");
         }
 
         // 1. VERIFY SIGNATURE (CRITICAL)
@@ -646,53 +695,47 @@ exports.handleRazorpayWebhookV2 = onRequest({
 });
 
 /**
- * Retries failed fulfillments automatically.
- * Scheduled to run every 15 minutes.
+ * Retry failed payment fulfillments (shared by scheduledMaintenance).
+ * @return {Promise<{successCount: number, failCount: number, found: number}>}
  */
-exports.retryFailedFulfillments = onSchedule({
-    schedule: "*/15 * * * *", // Every 15 minutes
-    timeZone: "Asia/Kolkata",
-    maxInstances: 1,
-}, async (event) => {
+async function retryFailedFulfillmentsNow() {
     logger.info("Starting retry of failed fulfillments");
 
-    try {
-        // Find orders that are failed and have < 3 attempts
-        const failedOrders = await db.collection("payment_orders")
-            .where("status", "==", PAYMENT_STATUS.FAILED)
-            .where("fulfillmentAttempts", "<", 3)
-            .limit(10) // Process 10 at a time
-            .get();
+    const failedOrders = await db.collection("payment_orders")
+        .where("status", "==", PAYMENT_STATUS.FAILED)
+        .where("fulfillmentAttempts", "<", 3)
+        .limit(10)
+        .get();
 
-        logger.info(`Found ${failedOrders.size} failed orders to retry`);
+    logger.info(`Found ${failedOrders.size} failed orders to retry`);
 
-        let successCount = 0;
-        let failCount = 0;
+    let successCount = 0;
+    let failCount = 0;
 
-        for (const orderDoc of failedOrders.docs) {
-            try {
-                await fulfillPurchaseIdempotent(orderDoc.id);
-                successCount++;
-            } catch (error) {
-                logger.error("Retry failed", { orderId: orderDoc.id, error: error.message });
-                failCount++;
+    for (const orderDoc of failedOrders.docs) {
+        try {
+            await fulfillPurchaseIdempotent(orderDoc.id);
+            successCount++;
+        } catch (error) {
+            logger.error("Retry failed", { orderId: orderDoc.id, error: error.message });
+            failCount++;
 
-                // If reached max attempts, mark as permanently failed
-                const attempts = orderDoc.data().fulfillmentAttempts || 0;
-                if (attempts >= 3) {
-                    await orderDoc.ref.update({
-                        status: "permanently_failed",
-                        notes: "Max retry attempts reached",
-                    });
-                }
+            const attempts = orderDoc.data().fulfillmentAttempts || 0;
+            if (attempts >= 3) {
+                await orderDoc.ref.update({
+                    status: "permanently_failed",
+                    notes: "Max retry attempts reached",
+                });
             }
         }
-
-        logger.info("Retry completed", { successCount, failCount });
-    } catch (error) {
-        logger.error("Retry job error", { error: error.message });
     }
-});
+
+    const result = { successCount, failCount, found: failedOrders.size };
+    logger.info("Retry completed", result);
+    return result;
+}
+
+exports.retryFailedFulfillmentsNow = retryFailedFulfillmentsNow;
 
 /**
  * Legacy Webhook Handler (Deprecated - Redirects to V2 logic if possible or keeps minimal)
@@ -708,15 +751,22 @@ exports.handleRazorpayWebhook = onRequest({
     // Better to just replicate specific logic or warn.
     logger.warn("Legacy webhook triggered. Consider updating webhook URL to V2.");
      try {
-        const secret = RAZORPAY_WEBHOOK_SECRET.value();
-        if (!secret) return res.status(500).send("Configuration error");
+        const secret = getRazorpayWebhookSecret();
+        if (!secret) return res.status(500).send("Configuration error: Webhook secret not set");
 
+        // SECURITY FIX: Verify webhook signature before processing
         const signature = req.headers['x-razorpay-signature'];
-        // ... (Legacy validation skipped, assuming V2 is primary now)
+        const webhookBody = JSON.stringify(req.body);
+        const expectedSignature = crypto
+            .createHmac("sha256", secret)
+            .update(webhookBody)
+            .digest("hex");
+
+        if (expectedSignature !== signature) {
+            logger.error("Legacy webhook: Invalid signature");
+            return res.status(401).send("Unauthorized - Invalid signature");
+        }
          
-        // We will just return 200 OK to acknowledge for now, or copy basic logic if essential.
-        // Given we want to move to V2, let's try to forward the event logic.
-        
         const event = req.body;
         if (event.event === 'payment.captured') {
              const payment = event.payload.payment.entity;
@@ -731,7 +781,10 @@ exports.handleRazorpayWebhook = onRequest({
                         paymentId: payment.id,
                         webhookReceivedAt: admin.firestore.FieldValue.serverTimestamp()
                     });
-                    await fulfillPurchase(txnDoc.data());
+                    // BUGFIX: Re-read the document after update to get fresh data
+                    // Previously passed stale pre-update data to fulfillPurchase
+                    const updatedDoc = await txnDoc.ref.get();
+                    await fulfillPurchase(updatedDoc.data());
                  }
              }
         }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:buddy/services/payment_service.dart';
+import 'package:buddy/services/membership_service.dart';
+import 'package:buddy/services/monetization_resolver.dart';
 
 class PremiumPlansPage extends StatefulWidget {
   const PremiumPlansPage({super.key});
@@ -169,7 +171,7 @@ class _PremiumPlansPageState extends State<PremiumPlansPage> {
         loading = false;
       });
     } catch (e) {
-      print('Error fetching user plans: $e');
+      debugPrint('Error fetching user plans: $e');
       setState(() {
         userPlans = [];
         loading = false;
@@ -217,13 +219,15 @@ class _PremiumPlansPageState extends State<PremiumPlansPage> {
       planId: planId,
       listingId: 'subscription', // No specific listing for general subscription
       type: 'subscription',
-      onSuccess: (paymentId) {
+      onSuccess: (paymentId) async {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Payment Successful! Plan activated.'),
             backgroundColor: Colors.green,
           ),
         );
+        await MembershipService().refreshMembershipStatus();
+        await MonetizationResolver().refresh();
         _fetchUserPlans(); // Refresh to show new plan
       },
       onFailure: (error) {
@@ -244,7 +248,7 @@ class _PremiumPlansPageState extends State<PremiumPlansPage> {
     VoidCallback onContinue,
     String continueLabel,
   ) {
-    print('_showUpgradeSheet called with title: $upgradeTitle');
+    debugPrint('_showUpgradeSheet called with title: $upgradeTitle');
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -444,8 +448,8 @@ class _PremiumPlansPageState extends State<PremiumPlansPage> {
     bool hasPrime = activePlans.contains('Prime Seeker');
     bool hasPro = activePlans.contains('Precision Pro');
 
-    print('Active plans: $activePlans');
-    print('hasExpress: $hasExpress, hasPrime: $hasPrime, hasPro: $hasPro');
+    debugPrint('Active plans: $activePlans');
+    debugPrint('hasExpress: $hasExpress, hasPrime: $hasPrime, hasPro: $hasPro');
 
     return Scaffold(
       backgroundColor: const Color(0xFF121212),
@@ -499,14 +503,14 @@ class _PremiumPlansPageState extends State<PremiumPlansPage> {
                                   'Buy Prime Seeker for More Benefits',
                                   'Unlock a full month of seamless connections and smarter searches.',
                                   () async {
-                                    print(
+                                    debugPrint(
                                       'Prime Seeker upgrade button pressed!',
                                     );
                                     Navigator.of(context).pop();
                                     await _addPlanToUser('Prime Seeker');
                                   },
                                   () async {
-                                    print(
+                                    debugPrint(
                                       'Express Hunt upgrade button pressed!',
                                     );
                                     Navigator.of(context).pop();
@@ -542,14 +546,14 @@ class _PremiumPlansPageState extends State<PremiumPlansPage> {
                                   'Buy Precision Pro for Ultimate Benefits',
                                   'Search exactly where you want. Connect with who you need.',
                                   () async {
-                                    print(
+                                    debugPrint(
                                       'Precision Pro upgrade button pressed!',
                                     );
                                     Navigator.of(context).pop();
                                     await _addPlanToUser('Precision Pro');
                                   },
                                   () async {
-                                    print(
+                                    debugPrint(
                                       'Prime Seeker upgrade button pressed!',
                                     );
                                     Navigator.of(context).pop();

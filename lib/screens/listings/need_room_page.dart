@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:buddy/config/theme.dart';
-import 'package:firebase_database/firebase_database.dart';
 import 'package:buddy/main.dart';
 import 'package:buddy/services/optimized_data_service.dart';
 import 'package:buddy/services/optimized_image_service.dart';
+import 'package:buddy/models/filter_criteria.dart';
+import 'package:buddy/widgets/common/advanced_filter_bottom_sheet.dart';
+import 'package:buddy/widgets/common/active_filter_bar.dart';
+import 'package:buddy/widgets/common/verification_badge.dart';
 // import 'widgets/optimized_paginated_list.dart';
 
 class NeedRoomPage extends StatefulWidget {
@@ -16,58 +19,21 @@ class NeedRoomPage extends StatefulWidget {
 }
 
 class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
-    int _visibleCount = 10;
-    void _showMore() {
-      setState(() {
-        _visibleCount += 10;
-      });
-    }
-  late String _selectedLocation;
-  String _selectedPriceRange = 'All Prices';
-  String _selectedRoomType = 'All Types';
-  String _selectedFlatSize = 'All Sizes';
-  String _selectedGenderPreference = 'All';
-  String _searchQuery = '';
-
-  String _formatDate(String dateString) {
-    if (dateString.isEmpty) return '';
-    final parts = dateString.split('T')[0].split('-');
-    if (parts.length != 3) return dateString;
-    return '${parts[2]}-${parts[1]}-${parts[0]}'; // DD-MM-YYYY
+  int _visibleCount = 10;
+  void _showMore() {
+    setState(() {
+      _visibleCount += 10;
+    });
   }
 
-  List<String> _locations = ['All Cities'];
-
-  final List<String> _priceRanges = [
-    'All Prices',
-    '< ₹3000',
-    '< ₹5000',
-    '< ₹7000',
-    '< ₹9000',
-    '₹9000+',
-  ];
-
-  final List<String> _roomTypes = [
-    'All Types', // Add this for proper filtering
-    'Private',
-    'Shared Room',
-  ];
-
-  final List<String> _flatSizes = [
-    '1RK',
-    '1BHK',
-    '2BHK',
-    '3BHK',
-    '4BHK',
-    '5BHK',
-  ];
-
-  final List<String> _genderPreferences = ['Male Only', 'Female Only', 'Mixed'];
+  FilterCriteria _criteria = const FilterCriteria();
+  String _searchQuery = '';
 
   final TextEditingController _searchController = TextEditingController();
   final OptimizedDataService _dataService = OptimizedDataService();
   final OptimizedImageService _imageService = OptimizedImageService();
 
+  List<String> _locations = ['All Cities'];
   List<Map<String, dynamic>> _rooms = []; // <-- Now fetched from Firebase
   bool _isLoading = true;
   int? _hoveredRoomCardIndex;
@@ -75,7 +41,6 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
   @override
   void initState() {
     super.initState();
-    _initializeFilters();
     _fetchRooms();
   }
 
@@ -91,20 +56,19 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
     _fetchRooms();
   }
 
-  void _initializeFilters() {
-    if (mounted) {
-      setState(() {
-        _selectedLocation = 'All Cities';
-        _selectedPriceRange = 'All Prices';
-        _selectedRoomType = 'All Types';
-        _selectedFlatSize = 'All Sizes';
-        _selectedGenderPreference = 'All';
-        _searchQuery = '';
-        if (_searchController.text.isNotEmpty) {
-          _searchController.clear();
-        }
-      });
+  /// Build a filters map from current criteria for the data service query
+  Map<String, dynamic> _buildFilters() {
+    final filters = <String, dynamic>{};
+    if (_criteria.location.isNotEmpty && _criteria.location != 'All Cities') {
+      filters['location'] = _criteria.location;
     }
+    if (_criteria.genderPreference != 'All') {
+      filters['genderComposition'] = _criteria.genderPreference;
+    }
+    if (_criteria.roomType != 'All') {
+      filters['roomType'] = _criteria.roomType;
+    }
+    return filters;
   }
 
   Future<void> _fetchRooms() async {
@@ -117,6 +81,12 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
         pageSize: 50, // Fetch more rooms initially
         filters: _buildFilters(),
       );
+
+      if (result.hasError && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result.error ?? 'Failed to load rooms')),
+        );
+      }
 
       // Extract unique locations from loaded data
       final Set<String> dynamicLocations = {'All Cities'};
@@ -143,25 +113,6 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
     }
   }
 
-  Map<String, dynamic> _buildFilters() {
-    int? maxRent;
-    int? minRent;
-    if (_selectedPriceRange == '< ₹3000') maxRent = 3000;
-    else if (_selectedPriceRange == '< ₹5000') maxRent = 5000;
-    else if (_selectedPriceRange == '< ₹7000') maxRent = 7000;
-    else if (_selectedPriceRange == '< ₹9000') maxRent = 9000;
-    else if (_selectedPriceRange == '₹9000+') minRent = 9000;
-
-    return {
-      'location': _selectedLocation == 'All Cities' ? null : _selectedLocation,
-      'roomType': _selectedRoomType == 'All Types' ? null : _selectedRoomType,
-      'flatSize': _selectedFlatSize == 'All Sizes' ? null : _selectedFlatSize,
-      'genderPreference': _selectedGenderPreference == 'All' ? null : _selectedGenderPreference,
-      if (maxRent != null) 'maxRent': maxRent,
-      if (minRent != null) 'minRent': minRent,
-    };
-  }
-
   List<Map<String, dynamic>> get _filteredRooms {
     return _rooms.where((room) {
       final query = _searchQuery.toLowerCase().trim();
@@ -177,53 +128,73 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
               )
               : false);
 
-      final matchesLocation =
-          _selectedLocation == 'All Cities' ||
-          (room['location']?.toString().toLowerCase().trim().contains(
-                _selectedLocation.toLowerCase().trim(),
-              ) ??
-              false);
+      if (!matchesSearch) return false;
 
-      final matchesType =
-          _selectedRoomType == 'All Types' ||
-          (room['roomType']?.toString().toLowerCase().trim() ==
-              _selectedRoomType.toLowerCase().trim());
+      // 1. Budget
+      final priceVal = double.tryParse(room['rent']?.toString() ?? '0') ?? 0;
+      if (priceVal > 0) {
+        if (priceVal < _criteria.minBudget || priceVal > _criteria.maxBudget) {
+          return false;
+        }
+      }
 
-      final matchesFlatSize =
-          _selectedFlatSize == 'All Sizes' ||
-          (room['flatSize']?.toString().toLowerCase().trim() ==
-              _selectedFlatSize.toLowerCase().trim());
+      // 2. Location
+      final locationStr =
+          (room['location'] ?? room['city'] ?? '').toString().toLowerCase();
+      if (_criteria.locality != null && _criteria.locality!.isNotEmpty) {
+        if (!locationStr.contains(_criteria.locality!.toLowerCase())) {
+          return false;
+        }
+      }
 
-      final matchesGender =
-          _selectedGenderPreference == 'All' ||
-          (room['genderComposition']?.toString().toLowerCase().trim() ==
-              _selectedGenderPreference.toLowerCase().trim());
+      // 3. Gender
+      final genderStr =
+          (room['genderComposition'] ?? room['gender'] ?? '')
+              .toString()
+              .toLowerCase();
+      if (_criteria.gender != null &&
+          _criteria.gender != 'Any' &&
+          _criteria.gender != 'All') {
+        if (!genderStr.contains(_criteria.gender!.toLowerCase())) {
+          return false;
+        }
+      }
 
-      final matchesPrice =
-          _selectedPriceRange == 'All Prices' ||
-          _priceInRange(room['rent']?.toString() ?? '', _selectedPriceRange);
+      // 4. Room Type
+      if (_criteria.roomType != 'All' && _criteria.roomType != 'All Types') {
+        final roomTypeStr = (room['roomType'] ?? '').toString().toLowerCase();
+        if (!roomTypeStr.contains(_criteria.roomType.toLowerCase())) {
+          return false;
+        }
+      }
 
-      return matchesSearch &&
-          matchesLocation &&
-          matchesType &&
-          matchesFlatSize &&
-          matchesGender &&
-          matchesPrice;
+      // 5. Flat Size
+      if (_criteria.flatSize != 'All' && _criteria.flatSize != 'All Sizes') {
+        final flatSizeStr = (room['flatSize'] ?? '').toString().toLowerCase();
+        if (!flatSizeStr.contains(_criteria.flatSize.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // 6. Amenities
+      if (_criteria.amenities.isNotEmpty) {
+        final facilities = room['facilities'];
+        List<String> amenitiesList = [];
+        if (facilities is Map) {
+          amenitiesList =
+              facilities.keys.map((k) => k.toString().toLowerCase()).toList();
+        } else if (facilities is List) {
+          amenitiesList =
+              facilities.map((k) => k.toString().toLowerCase()).toList();
+        }
+        final hasAny = _criteria.amenities.any(
+          (a) => amenitiesList.contains(a.toLowerCase()),
+        );
+        if (!hasAny) return false;
+      }
+
+      return true;
     }).toList();
-  }
-
-  bool _priceInRange(String priceStr, String range) {
-    double price = 0;
-    try {
-      price = double.tryParse(priceStr.toString()) ?? 0;
-    } catch (_) {}
-    if (range == 'All Prices') return true;
-    if (range == '< ₹3000') return price < 3000;
-    if (range == '< ₹5000') return price < 5000;
-    if (range == '< ₹7000') return price < 7000;
-    if (range == '< ₹9000') return price < 9000;
-    if (range == '₹9000+') return price >= 9000;
-    return true;
   }
 
   @override
@@ -241,15 +212,11 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
   @override
   Widget build(BuildContext context) {
     // Always use dark mode colors
-    final Color primaryColor = const Color(0xFF90CAF9);
     final Color accentColor = const Color(0xFF64B5F6);
     final Color cardColor = const Color(0xFF23262F);
     final Color textPrimary = Colors.white;
-    final Color textSecondary = Colors.white70;
     final Color textLight = Colors.white38;
     final Color borderColor = Colors.white12;
-    final Color successColor = const Color(0xFF81C784);
-    final Color warningColor = const Color(0xFFFFB74D);
     final Color inputFillColor = const Color(0xFF23262F);
     final Color labelColor = textPrimary;
     final Color hintColor = Colors.white38;
@@ -277,7 +244,7 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
         body: SafeArea(
           child: RefreshIndicator(
             onRefresh: () async {
-              print('Refreshing room listings...');
+              debugPrint('Refreshing room listings...');
               await _fetchRooms();
               return;
             },
@@ -403,126 +370,26 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
             ),
           ),
         ),
-        const SizedBox(height: 16),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              // Removed Location filter chip from UI
-              _buildFilterChip(
-                'Budget',
-                _selectedPriceRange,
-                _priceRanges,
-                (value) {
-                  setState(() => _selectedPriceRange = value);
-                },
-                cardColor,
-                textPrimary,
-                borderColor,
-              ),
-              const SizedBox(width: BuddyTheme.spacingXs),
-              _buildFilterChip(
-                'Room Type',
-                _selectedRoomType,
-                _roomTypes,
-                (value) {
-                  setState(() => _selectedRoomType = value);
-                },
-                cardColor,
-                textPrimary,
-                borderColor,
-              ),
-              const SizedBox(width: BuddyTheme.spacingXs),
-              _buildFilterChip(
-                'Flat Size',
-                _selectedFlatSize,
-                ['All Sizes', ..._flatSizes],
-                (value) {
-                  setState(() => _selectedFlatSize = value);
-                },
-                cardColor,
-                textPrimary,
-                borderColor,
-              ),
-              const SizedBox(width: BuddyTheme.spacingXs),
-              _buildFilterChip(
-                'Gender',
-                _selectedGenderPreference,
-                ['All', ..._genderPreferences],
-                (value) {
-                  setState(() => _selectedGenderPreference = value);
-                },
-                cardColor,
-                textPrimary,
-                borderColor,
-              ),
-            ],
-          ),
+        const SizedBox(height: 12),
+        // Active Filter Bar & Advanced Filter Trigger
+        ActiveFilterBar(
+          criteria: _criteria,
+          category: 'room',
+          onOpenFilter: () {
+            AdvancedFilterBottomSheet.show(
+              context: context,
+              category: 'room',
+              initialCriteria: _criteria,
+              onApply: (newCriteria) {
+                setState(() => _criteria = newCriteria);
+              },
+            );
+          },
+          onCriteriaChanged: (newCriteria) {
+            setState(() => _criteria = newCriteria);
+          },
         ),
       ],
-    );
-  }
-  // Remove unused method
-  // Widget _buildRoomListings() { ... }
-
-  Widget _buildFilterChip(
-    String label,
-    String value,
-    List<String> options,
-    Function(String) onChanged,
-    Color cardColor,
-    Color labelColor,
-    Color borderColor,
-  ) {
-    final isSelected = value != options.first;
-    return GestureDetector(
-      onTap:
-          () => _showFilterBottomSheet(
-            context,
-            label,
-            options,
-            value,
-            (selected) {
-              if (selected != value) {
-                onChanged(
-                  selected,
-                ); // Only call onChanged, let parent handle setState
-              }
-            },
-            cardColor,
-            labelColor,
-            borderColor,
-          ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: BuddyTheme.spacingSm,
-          vertical: BuddyTheme.spacingXs,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected ? BuddyTheme.primaryColor : cardColor,
-          borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusSm),
-          border: Border.all(
-            color: isSelected ? BuddyTheme.primaryColor : borderColor,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              value == options.first ? label : value,
-              style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                color: isSelected ? BuddyTheme.textLightColor : labelColor,
-              ),
-            ),
-            const SizedBox(width: BuddyTheme.spacingXxs),
-            Icon(
-              Icons.keyboard_arrow_down,
-              size: BuddyTheme.iconSizeSm,
-              color: isSelected ? BuddyTheme.textLightColor : labelColor,
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -554,7 +421,10 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
           MediaQuery.of(context).size.width - (BuddyTheme.spacingMd * 2);
       final double cardSize =
           (gridWidth - (cardSpacing * (crossAxisCount - 1))) / crossAxisCount;
-      final int showCount = _filteredRooms.length > _visibleCount ? _visibleCount : _filteredRooms.length;
+      final int showCount =
+          _filteredRooms.length > _visibleCount
+              ? _visibleCount
+              : _filteredRooms.length;
       if (_filteredRooms.length < 3) {
         // Left-align 1 or 2 cards
         List<Widget> rowCards = List.generate(showCount, (index) {
@@ -618,27 +488,32 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
       }
     } else {
       // Mobile layout: single column
-      final int showCount = _filteredRooms.length > _visibleCount ? _visibleCount : _filteredRooms.length;
-      final List<Widget> roomCards = _filteredRooms.take(showCount)
-          .map((room) => Padding(
-                padding: const EdgeInsets.only(
-                  bottom: BuddyTheme.spacingMd,
+      final int showCount =
+          _filteredRooms.length > _visibleCount
+              ? _visibleCount
+              : _filteredRooms.length;
+      final List<Widget> roomCards =
+          _filteredRooms
+              .take(showCount)
+              .map(
+                (room) => Padding(
+                  padding: const EdgeInsets.only(bottom: BuddyTheme.spacingMd),
+                  child: _buildRoomCard(
+                    room,
+                    const Color(0xFF23262F),
+                    Colors.white12,
+                    Colors.white38,
+                    Colors.white,
+                    Colors.white70,
+                    const Color(0xFF64B5F6),
+                    const Color(0xFF90CAF9),
+                    const Color(0xFF181A20),
+                    const Color(0xFF81C784),
+                    const Color(0xFFFFB74D),
+                  ),
                 ),
-                child: _buildRoomCard(
-                  room,
-                  const Color(0xFF23262F),
-                  Colors.white12,
-                  Colors.white38,
-                  Colors.white,
-                  Colors.white70,
-                  const Color(0xFF64B5F6),
-                  const Color(0xFF90CAF9),
-                  const Color(0xFF181A20),
-                  const Color(0xFF81C784),
-                  const Color(0xFFFFB74D),
-                ),
-              ))
-          .toList();
+              )
+              .toList();
       if (_filteredRooms.length > showCount) {
         roomCards.add(
           Column(
@@ -661,87 +536,8 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
           ),
         );
       }
-      return Column(
-        children: roomCards,
-      );
+      return Column(children: roomCards);
     }
-  }
-
-  Widget _buildPlaceholderCard() {
-    // Optimized sizes for web and mobile
-    final isWeb = kIsWeb;
-    final double imageHeight = isWeb ? 140.0 : 240.0;
-    final double padding = isWeb ? 16.0 : 20.0;
-    final double titleHeight = isWeb ? 18.0 : 22.0;
-    final double addressHeight = isWeb ? 14.0 : 18.0;
-    final double buttonHeight = isWeb ? 36.0 : 44.0;
-    final double spacing = isWeb ? 6.0 : 10.0;
-    final double buttonSpacing = isWeb ? 12.0 : 18.0;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF23262F),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Placeholder image
-          Container(
-            height: imageHeight,
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: Colors.white12,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(16),
-                topRight: Radius.circular(16),
-              ),
-            ),
-            child: Icon(
-              Icons.image_outlined,
-              color: Colors.white38,
-              size: isWeb ? 32 : 48,
-            ),
-          ),
-          // Placeholder content
-          Padding(
-            padding: EdgeInsets.all(padding),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  height: titleHeight,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                SizedBox(height: spacing),
-                Container(
-                  height: addressHeight,
-                  width: 120,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                SizedBox(height: buttonSpacing),
-                Container(
-                  height: buttonHeight,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.white12,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildRoomCardWeb(
@@ -1003,16 +799,30 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
                   children: [
                     // Property name
                     Expanded(
-                      child: Text(
-                        room['title'] ?? 'Property Name',
-                        style: TextStyle(
-                          fontSize: titleFontSize,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                          height: 1.2,
-                        ),
-                        maxLines: isWeb ? 1 : 2,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              room['title'] ?? 'Property Name',
+                              style: TextStyle(
+                                fontSize: titleFontSize,
+                                fontWeight: FontWeight.w700,
+                                color: textPrimary,
+                                height: 1.2,
+                              ),
+                              maxLines: isWeb ? 1 : 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          VerificationBadge(
+                            userId:
+                                room['userId'] ??
+                                room['uid'] ??
+                                room['ownerId'],
+                            size: 16,
+                          ),
+                        ],
                       ),
                     ),
                     SizedBox(width: isWeb ? 8 : 12),
@@ -1165,365 +975,5 @@ class _NeedRoomPageState extends State<NeedRoomPage> with RouteAware {
         ],
       ),
     );
-  }
-
-  void _showFilterBottomSheet(
-    BuildContext context,
-    String title,
-    List<String> options,
-    String currentValue,
-    Function(String) onChanged,
-    Color cardColor,
-    Color labelColor,
-    Color borderColor,
-  ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder:
-          (context) => Container(
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(20),
-                topRight: Radius.circular(20),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: borderColor)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        'Select $title',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: labelColor,
-                        ),
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(Icons.close_rounded, color: labelColor),
-                      ),
-                    ],
-                  ),
-                ),
-                ...options.map(
-                  (option) => ListTile(
-                    title: Text(
-                      option,
-                      style: TextStyle(
-                        color: labelColor,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    trailing:
-                        currentValue == option
-                            ? Icon(
-                              Icons.check_rounded,
-                              color: BuddyTheme.primaryColor,
-                            )
-                            : null,
-                    onTap: () {
-                      onChanged(option);
-                      Navigator.pop(context);
-                    },
-                  ),
-                ),
-                SizedBox(height: MediaQuery.of(context).padding.bottom + 20),
-              ],
-            ),
-          ),
-    );
-  }
-}
-
-class PropertyDetailsPage extends StatefulWidget {
-  final String propertyKey;
-  const PropertyDetailsPage({super.key, required this.propertyKey});
-
-  @override
-  State<PropertyDetailsPage> createState() => _PropertyDetailsPageState();
-}
-
-class _PropertyDetailsPageState extends State<PropertyDetailsPage> {
-  Map<String, dynamic>? _roomDetails;
-  bool _isLoading = true;
-
-  String _formatDate(String dateString) {
-    if (dateString.isEmpty) return '';
-    final parts = dateString.split('T')[0].split('-');
-    if (parts.length != 3) return dateString;
-    return '${parts[2]}-${parts[1]}-${parts[0]}'; // DD-MM-YYYY
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchRoomDetails();
-  }
-
-  Future<void> _fetchRoomDetails() async {
-    final ref = FirebaseDatabase.instance
-        .ref()
-        .child('room_listings')
-        .child(widget.propertyKey);
-    final snapshot = await ref.get();
-    if (snapshot.exists) {
-      setState(() {
-        _roomDetails = Map<String, dynamic>.from(snapshot.value as Map);
-        _isLoading = false;
-      });
-    } else {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Always use dark mode colors
-    final Color primaryColor = const Color(0xFF90CAF9);
-    final Color accentColor = const Color(0xFF64B5F6);
-    final Color cardColor = const Color(0xFF23262F);
-    final Color textPrimary = Colors.white;
-    final Color textSecondary = Colors.white70;
-    final Color textLight = Colors.white38;
-    final Color borderColor = Colors.white12;
-
-    SystemChrome.setSystemUIOverlayStyle(
-      const SystemUiOverlayStyle(
-        statusBarColor: Colors.black, // Set status bar to pure black
-        systemNavigationBarColor:
-            Colors.black, // Also set nav bar to black if needed
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-      ),
-    );
-
-    return Scaffold(
-      backgroundColor: Colors.black, // Make topmost layer black
-      appBar: AppBar(
-        title: const Text('Property Details'),
-        backgroundColor: BuddyTheme.primaryColor,
-      ),
-      body:
-          _isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _roomDetails != null
-              ? SingleChildScrollView(
-                child: Padding(
-                  padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.06),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (_roomDetails!['title']?.isNotEmpty ?? false)
-                            Text(
-                              _roomDetails!['title']!,
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w700,
-                                color: textPrimary,
-                              ),
-                            ),
-                          if (_roomDetails!['location']?.isNotEmpty ??
-                              false) ...[
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_outlined,
-                                  color: textLight,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  _roomDetails!['location']!,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: textSecondary,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          if (_roomDetails!['availableFromDate']?.isNotEmpty ??
-                              false) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              'Available from ${_formatDate(_roomDetails!['availableFromDate'].toString())}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: textLight,
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              if (_roomDetails!['rent']?.isNotEmpty ?? false)
-                                Text(
-                                  '₹${_roomDetails!['rent']}',
-                                  style: TextStyle(
-                                    fontSize: 24,
-                                    color: primaryColor,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              if (_roomDetails!['roomType']?.isNotEmpty ??
-                                  false) ...[
-                                const SizedBox(width: 16),
-                                Text(
-                                  _roomDetails!['roomType']!,
-                                  style: TextStyle(
-                                    color: accentColor,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                              if (_roomDetails!['flatSize']?.isNotEmpty ??
-                                  false) ...[
-                                const SizedBox(width: 16),
-                                Text(
-                                  _roomDetails!['flatSize']!,
-                                  style: TextStyle(
-                                    color: textSecondary,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (_roomDetails!['facilities'] != null &&
-                              (_roomDetails!['facilities'] as Map).entries
-                                  .where((e) => e.value == true)
-                                  .isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children:
-                                  (_roomDetails!['facilities'] as Map).entries
-                                      .where((e) => e.value == true)
-                                      .map(
-                                        (e) => Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 6,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: BuddyTheme.primaryColor
-                                                .withOpacity(0.1),
-                                            borderRadius: BorderRadius.circular(
-                                              8,
-                                            ),
-                                            border: Border.all(
-                                              color: borderColor,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            e.key,
-                                            style: TextStyle(
-                                              color: textSecondary,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ),
-                                      )
-                                      .toList(),
-                            ),
-                          ],
-                          if (_roomDetails!['description']?.isNotEmpty ??
-                              false) ...[
-                            const SizedBox(height: 20),
-                            Text(
-                              'Description',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _roomDetails!['description']!,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: textSecondary,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    // Handle booking action
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: accentColor,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 14,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Book Now',
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              )
-              : Center(
-                child: Text(
-                  'Property not found.',
-                  style: TextStyle(fontSize: 18, color: textPrimary),
-                ),
-              ),
-    ); // <-- Close Scaffold
   }
 }

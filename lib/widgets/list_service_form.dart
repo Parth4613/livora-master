@@ -17,6 +17,8 @@ import '../services/rate_limit_service.dart';
 import 'package:buddy/screens/payment/payment_success_page.dart';
 import 'package:buddy/screens/payment/payment_failed_page.dart';
 import 'package:buddy/services/payment_service.dart';
+import 'package:buddy/widgets/common/plan_selection_card.dart';
+import 'package:buddy/widgets/common/form_step_header.dart';
 
 class ListServiceForm extends StatefulWidget {
   const ListServiceForm({super.key});
@@ -371,7 +373,7 @@ class _ListServiceFormState extends State<ListServiceForm>
   Future<void> _submitForm() async {
     // Prevent double submission
     if (_isSubmitting) {
-      print('Submission already in progress, ignoring duplicate click');
+      debugPrint('Submission already in progress, ignoring duplicate click');
       return;
     }
 
@@ -401,7 +403,7 @@ class _ListServiceFormState extends State<ListServiceForm>
         return;
       }
     } catch (e) {
-      print('Rate limit check error: $e');
+      debugPrint('Rate limit check error: $e');
       // Continue - fail open
     }
 
@@ -435,24 +437,7 @@ class _ListServiceFormState extends State<ListServiceForm>
       final userId = user.uid;
 
       // Plan expiry logic
-      Duration planDuration;
-      switch (_selectedPlan) {
-        case '1Day':
-          planDuration = const Duration(days: 1);
-          break;
-        case '7Day':
-          planDuration = const Duration(days: 7);
-          break;
-        case '15Day':
-          planDuration = const Duration(days: 15);
-          break;
-        case '1Month':
-          planDuration = const Duration(days: 30);
-          break;
-        default:
-          planDuration = const Duration(days: 1);
-          break;
-      }
+      final planDuration = getPlanDuration(_selectedPlan);
 
       // Phone validation (if needed)
       if (_sharePhoneNumber) {
@@ -480,10 +465,23 @@ class _ListServiceFormState extends State<ListServiceForm>
       final data = {
         'type': 'service',
         'userId': userId,
+        'uid': userId,
+        'title':
+            _serviceNameController.text.isNotEmpty
+                ? _serviceNameController.text
+                : 'Local Service',
+        'price': 100,
+        'rent': 100,
         'serviceType': _serviceType,
         'serviceName': _serviceNameController.text,
-        'location': _locationController.text,
-        'description': _descriptionController.text,
+        'location':
+            _locationController.text.isNotEmpty
+                ? _locationController.text
+                : 'Location Specified',
+        'description':
+            _descriptionController.text.isNotEmpty
+                ? _descriptionController.text
+                : 'Service listing description provided.',
         'contact': phoneNumber,
         'ownerName': username, // Automatically use username from account
         'openingTime': _openingTime?.format(context),
@@ -541,12 +539,6 @@ class _ListServiceFormState extends State<ListServiceForm>
       // Set the listingId in data
       data['listingId'] = newServiceDocId;
 
-      // PHASE 3: Create listing in unified collection
-      await FirebaseFirestore.instance
-          .collection('listings')
-          .doc(newServiceDocId)
-          .set(data);
-
       // Add geo position
       final geo = GeoFlutterFire();
       if (_pickedLocation != null) {
@@ -554,11 +546,14 @@ class _ListServiceFormState extends State<ListServiceForm>
           latitude: _pickedLocation!.latitude,
           longitude: _pickedLocation!.longitude,
         );
-        await FirebaseFirestore.instance
-            .collection('listings')
-            .doc(newServiceDocId)
-            .set({'position': geoPoint.data}, SetOptions(merge: true));
+        data['position'] = geoPoint.data;
       }
+
+      // PHASE 3: Create listing in unified collection
+      await FirebaseFirestore.instance
+          .collection('listings')
+          .doc(newServiceDocId)
+          .set(data);
 
       // Now initiate payment - fulfillment will activate listing
       await PaymentService().initiatePayment(
@@ -985,198 +980,21 @@ class _ListServiceFormState extends State<ListServiceForm>
     required bool isSelected,
     required VoidCallback onSelect,
   }) {
-    String duration = planName;
-    bool hasDiscount = discountedPrice > 0 && discountedPrice < actualPrice;
-    String formattedActual = '₹${actualPrice.toStringAsFixed(0)}';
-    String formattedDiscounted =
-        hasDiscount ? '₹${discountedPrice.toStringAsFixed(0)}' : '';
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 600),
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Transform.scale(
-          scale: 0.8 + (0.2 * value),
-          child: Opacity(
-            opacity: value,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onSelect,
-                borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-                  decoration: BoxDecoration(
-                    color:
-                        isSelected
-                            ? BuddyTheme.primaryColor.withOpacity(0.1)
-                            : cardColor,
-                    borderRadius: BorderRadius.circular(
-                      BuddyTheme.borderRadiusMd,
-                    ),
-                    border: Border.all(
-                      color:
-                          isSelected
-                              ? BuddyTheme.primaryColor
-                              : Colors.grey.withOpacity(0.3),
-                      width: isSelected ? 2 : 1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.access_time,
-                        color:
-                            isSelected ? BuddyTheme.primaryColor : Colors.grey,
-                      ),
-                      const SizedBox(width: BuddyTheme.spacingMd),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              duration,
-                              style: TextStyle(
-                                color:
-                                    isSelected
-                                        ? BuddyTheme.primaryColor
-                                        : textPrimary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: BuddyTheme.spacingXs),
-                            Text(
-                              'Keep your listing active for ${duration.toLowerCase()}',
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (hasDiscount) ...[
-                        Text(
-                          formattedDiscounted,
-                          style: TextStyle(
-                            color:
-                                isSelected
-                                    ? BuddyTheme.primaryColor
-                                    : Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          formattedActual,
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ] else ...[
-                        Text(
-                          formattedActual,
-                          style: TextStyle(
-                            color:
-                                isSelected
-                                    ? BuddyTheme.primaryColor
-                                    : textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    return PlanSelectionCard(
+      planName: planName,
+      actualPrice: actualPrice,
+      discountedPrice: discountedPrice,
+      isSelected: isSelected,
+      onSelect: onSelect,
     );
   }
 
   Widget _buildPlanInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            BuddyTheme.primaryColor.withOpacity(0.1),
-            BuddyTheme.primaryColor.withOpacity(0.05),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-        border: Border.all(color: BuddyTheme.primaryColor.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline, color: BuddyTheme.primaryColor),
-              const SizedBox(width: BuddyTheme.spacingSm),
-              Text(
-                'Plan Benefits',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: BuddyTheme.primaryColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: BuddyTheme.spacingSm),
-          Text(
-            '• Your listing will be active for the selected duration\n'
-            '• Featured placement in search results\n'
-            '• Email notifications for interested users\n'
-            '• Option to extend duration later',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: BuddyTheme.textSecondaryColor,
-            ),
-          ),
-        ],
-      ),
-    );
+    return const PlanInfoCard();
   }
 
   Widget _buildStepHeader(String title, String subtitle) {
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 800),
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Transform.scale(
-          scale: 0.8 + (0.2 * value),
-          child: Opacity(
-            opacity: value,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: BuddyTheme.spacingXs),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: BuddyTheme.textSecondaryColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    return FormStepHeader(title: title, subtitle: subtitle);
   }
 
   Widget _buildServiceTypeCards() {

@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:async';
 
+import 'package:flutter/material.dart';
+
 class MembershipService {
   static final MembershipService _instance = MembershipService._internal();
   factory MembershipService() => _instance;
@@ -36,7 +38,11 @@ class MembershipService {
     // Check cache first
     if (_cachedMembershipStatus != null && _lastCheckTime != null) {
       final timeSinceLastCheck = DateTime.now().difference(_lastCheckTime!);
-      if (timeSinceLastCheck < _cacheDuration) {
+      final effectiveCacheDuration =
+          _cachedMembershipStatus!
+              ? _cacheDuration
+              : const Duration(seconds: 15);
+      if (timeSinceLastCheck < effectiveCacheDuration) {
         return _cachedMembershipStatus!;
       }
     }
@@ -45,7 +51,7 @@ class MembershipService {
     if (_hasPermissionError && _lastErrorTime != null) {
       final timeSinceError = DateTime.now().difference(_lastErrorTime!);
       if (timeSinceError < _errorRetryDuration) {
-        print('Skipping Firestore access due to recent permission error');
+        debugPrint('Skipping Firestore access due to recent permission error');
         return _cachedMembershipStatus ?? false;
       } else {
         _hasPermissionError = false; // Reset error flag
@@ -53,69 +59,77 @@ class MembershipService {
     }
 
     try {
+      // Admin bypass
+      if (user.email?.toLowerCase() == 'livora.app@gmail.com') {
+        _cachedMembershipStatus = true;
+        _lastCheckTime = DateTime.now();
+        return true;
+      }
+
+      final now = DateTime.now();
+      DateTime? parseExpiry(dynamic expiry) {
+        if (expiry == null) return null;
+        if (expiry is Timestamp) return expiry.toDate();
+        if (expiry is DateTime) return expiry;
+        if (expiry is String) return DateTime.tryParse(expiry);
+        if (expiry is int) return DateTime.fromMillisecondsSinceEpoch(expiry);
+        return null;
+      }
+
+      bool hasActivePlan = false;
+
+      // 1. Check user document
       final userDoc = await _firestore.collection('users').doc(user.uid).get();
-      if (!userDoc.exists) {
-        // User document doesn't exist, create it with default values
-        await _firestore.collection('users').doc(user.uid).set({
-          'plans': [],
-          'lastMembershipUpdate': Timestamp.now(),
-          'email': user.email,
-          'name': user.displayName ?? 'User',
-        });
-        return false;
+      Map<String, dynamic>? data;
+      if (userDoc.exists) {
+        data = userDoc.data();
+        if (data != null) {
+          if (data['accountStatus'] == 'admin' || data['isPremium'] == true) {
+            hasActivePlan = true;
+          }
+        }
       }
 
-      final data = userDoc.data();
-      if (data == null || !data.containsKey('plans')) {
-        // Initialize plans array if it doesn't exist
-        await _firestore.collection('users').doc(user.uid).update({
-          'plans': [],
-          'lastMembershipUpdate': Timestamp.now(),
-        });
-        return false;
-      }
-
-      // Phase 3.4: Check subscriptions subcollection for ANY premium plan
-      final subscriptionsSnap =
-          await _firestore
-              .collection('users')
-              .doc(user.uid)
-              .collection('subscriptions')
-              .where('status', isEqualTo: 'active')
-              .where('expiresAt', isGreaterThan: Timestamp.now())
-              .get();
-
-      // List of all premium plans to check
-      final premiumPlans = [
-        'Precision Pro',
-        'precision_pro',
-        'Prime Seeker',
-        'prime_seeker',
-        'Express Hunt',
-        'express_hunt',
-      ];
-
-      bool hasActivePlan = subscriptionsSnap.docs.any((doc) {
-        final data = doc.data();
-        return premiumPlans.contains(data['planName']) ||
-            premiumPlans.contains(data['planId']);
-      });
-
-      // BACKWARD COMPATIBILITY: Check old plans array if no active sub found
+      // 2. Check subscriptions subcollection
       if (!hasActivePlan) {
+        try {
+          final subscriptionsSnap =
+              await _firestore
+                  .collection('users')
+                  .doc(user.uid)
+                  .collection('subscriptions')
+                  .get();
+
+          for (final doc in subscriptionsSnap.docs) {
+            final subData = doc.data();
+            final status = (subData['status'] as String?)?.toLowerCase();
+            if (status == 'cancelled' ||
+                status == 'expired' ||
+                status == 'failed') {
+              continue;
+            }
+
+            final expiresAt = parseExpiry(subData['expiresAt']);
+            if (expiresAt == null || expiresAt.isAfter(now)) {
+              hasActivePlan = true;
+              break;
+            }
+          }
+        } catch (e) {
+          debugPrint('Error querying subscriptions in MembershipService: $e');
+        }
+      }
+
+      // 3. BACKWARD COMPATIBILITY: Check old plans array
+      if (!hasActivePlan && data != null && data.containsKey('plans')) {
         final plansRaw = data['plans'];
         if (plansRaw is List) {
-          final now = DateTime.now();
           for (final plan in plansRaw) {
-            if (plan is Map<String, dynamic> && plan['expiresAt'] != null) {
-              // Check if it's any premium plan
-              final planName = plan['name'];
-              if (premiumPlans.contains(planName)) {
-                final expiresAt = (plan['expiresAt'] as Timestamp).toDate();
-                if (expiresAt.isAfter(now)) {
-                  hasActivePlan = true;
-                  break;
-                }
+            if (plan is Map) {
+              final expiresAt = parseExpiry(plan['expiresAt']);
+              if (expiresAt != null && expiresAt.isAfter(now)) {
+                hasActivePlan = true;
+                break;
               }
             }
           }
@@ -137,17 +151,38 @@ class MembershipService {
 
       return hasActivePlan;
     } catch (e) {
-      print('Error checking membership status: $e');
+      debugPrint('Error checking membership status: $e');
 
       // Check if this is a permission error
       if (e.toString().contains('permission-denied')) {
         _hasPermissionError = true;
         _lastErrorTime = DateTime.now();
-        print('Permission denied - will retry after $_errorRetryDuration');
+        debugPrint('Permission denied - will retry after $_errorRetryDuration');
       }
 
-      // Return cached value if available, otherwise false
       return _cachedMembershipStatus ?? false;
+    }
+  }
+
+  /// Check specifically if the user has an active Precision Pro membership
+  Future<bool> hasPrecisionPro() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    if (user.email?.toLowerCase() == 'livora.app@gmail.com') return true;
+
+    try {
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      if (userDoc.exists && userDoc.data()?['accountStatus'] == 'admin') {
+        return true;
+      }
+      final plan = await getCurrentPlan();
+      if (plan == null) return false;
+      final planId =
+          (plan['planId'] ?? plan['name'] ?? '').toString().toLowerCase();
+      return planId.contains('precision');
+    } catch (e) {
+      debugPrint('Error checking Precision Pro status: $e');
+      return false;
     }
   }
 
@@ -199,9 +234,9 @@ class MembershipService {
       // Clear cache and refresh status
       await refreshMembershipStatus();
 
-      print('Premium plan updated successfully: $planName');
+      debugPrint('Premium plan updated successfully: $planName');
     } catch (e) {
-      print('Error updating premium plan: $e');
+      debugPrint('Error updating premium plan: $e');
       throw Exception('Failed to update premium plan: $e');
     }
   }
@@ -225,33 +260,56 @@ class MembershipService {
       Map<String, dynamic>? highestPlan;
       int highestPlanIndex = -1;
 
+      DateTime? parseExpiry(dynamic expiry) {
+        if (expiry == null) return null;
+        if (expiry is Timestamp) return expiry.toDate();
+        if (expiry is DateTime) return expiry;
+        if (expiry is String) return DateTime.tryParse(expiry);
+        if (expiry is int) return DateTime.fromMillisecondsSinceEpoch(expiry);
+        return null;
+      }
+
+      final now = DateTime.now();
+
       // First check subscriptions subcollection
       final subscriptionsSnap =
           await _firestore
               .collection('users')
               .doc(user.uid)
               .collection('subscriptions')
-              .where('status', isEqualTo: 'active')
-              .where('expiresAt', isGreaterThan: Timestamp.now())
               .get();
 
       for (final doc in subscriptionsSnap.docs) {
         final data = doc.data();
-        final planName = data['planName'] ?? data['planId'] ?? '';
+        final status = (data['status'] as String?)?.toLowerCase();
+        if (status == 'cancelled' ||
+            status == 'expired' ||
+            status == 'failed') {
+          continue;
+        }
+
+        final expiresAt = parseExpiry(data['expiresAt']);
+        if (expiresAt != null && expiresAt.isBefore(now)) {
+          continue;
+        }
+
+        final planName = data['planName'] ?? data['planId'] ?? 'Premium Plan';
         final planIndex = planHierarchy.indexOf(planName);
 
-        if (planIndex > highestPlanIndex) {
-          final expiresAt = (data['expiresAt'] as Timestamp).toDate();
-          highestPlanIndex = planIndex;
-          // Normalize the planId to match the expected format
+        if (planIndex > highestPlanIndex || highestPlan == null) {
+          if (planIndex > highestPlanIndex) {
+            highestPlanIndex = planIndex;
+          }
+          final effectiveExpiry =
+              expiresAt ?? now.add(const Duration(days: 30));
           final normalizedPlanId = _normalizePlanId(planName);
           highestPlan = {
             'name': _normalizePlanName(planName),
             'planId': normalizedPlanId, // Add planId field
-            'expiresAt': expiresAt,
-            'daysRemaining': expiresAt.difference(DateTime.now()).inDays,
+            'expiresAt': effectiveExpiry,
+            'daysRemaining': effectiveExpiry.difference(now).inDays,
             'purchasedAt': data['purchasedAt'],
-            'status': data['status'],
+            'status': data['status'] ?? 'active',
           };
         }
       }
@@ -263,30 +321,30 @@ class MembershipService {
         if (data != null && data.containsKey('plans')) {
           final plansRaw = data['plans'];
           if (plansRaw is List) {
-            final now = DateTime.now();
-
             for (final plan in plansRaw) {
-              if (plan is Map<String, dynamic> && plan['expiresAt'] != null) {
+              if (plan is Map) {
                 try {
-                  final expiresAt = (plan['expiresAt'] as Timestamp).toDate();
-                  if (expiresAt.isAfter(now)) {
-                    final planName = plan['name'] ?? '';
+                  final expiresAt = parseExpiry(plan['expiresAt']);
+                  if (expiresAt != null && expiresAt.isAfter(now)) {
+                    final planName = plan['name'] ?? 'Premium Plan';
                     final planIndex = planHierarchy.indexOf(planName);
 
-                    if (planIndex > highestPlanIndex) {
-                      highestPlanIndex = planIndex;
+                    if (planIndex > highestPlanIndex || highestPlan == null) {
+                      if (planIndex > highestPlanIndex) {
+                        highestPlanIndex = planIndex;
+                      }
                       final normalizedPlanId = _normalizePlanId(planName);
                       highestPlan = {
                         ...plan,
-                        'planId':
-                            normalizedPlanId, // Add planId field for backward compatibility
+                        'name': _normalizePlanName(planName),
+                        'planId': normalizedPlanId,
                         'expiresAt': expiresAt,
                         'daysRemaining': expiresAt.difference(now).inDays,
                       };
                     }
                   }
                 } catch (e) {
-                  print('Error parsing plan expiry date: $e');
+                  debugPrint('Error parsing plan expiry date: $e');
                   continue;
                 }
               }
@@ -297,18 +355,18 @@ class MembershipService {
 
       // Debug logging to help troubleshoot plan checking
       if (highestPlan != null) {
-        print(
+        debugPrint(
           'MembershipService.getCurrentPlan() returning: ${highestPlan['name']} (planId: ${highestPlan['planId']})',
         );
       } else {
-        print(
+        debugPrint(
           'MembershipService.getCurrentPlan() returning: null (no active plan found)',
         );
       }
 
       return highestPlan;
     } catch (e) {
-      print('Error getting current plan: $e');
+      debugPrint('Error getting current plan: $e');
       return null;
     }
   }
@@ -388,9 +446,9 @@ class MembershipService {
       // Refresh status
       await refreshMembershipStatus();
 
-      print('Membership cancelled successfully');
+      debugPrint('Membership cancelled successfully');
     } catch (e) {
-      print('Error cancelling membership: $e');
+      debugPrint('Error cancelling membership: $e');
       throw Exception('Failed to cancel membership: $e');
     }
   }
@@ -421,17 +479,19 @@ class MembershipService {
       if (user == null) return false;
 
       // Try to read user document
-      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+      await _firestore.collection('users').doc(user.uid).get();
       return true; // If we get here, connection is working
     } catch (e) {
-      print('Connection test failed: $e');
+      debugPrint('Connection test failed: $e');
       return false;
     }
   }
 
-  /// Clear cache and dispose resources
+  /// Clear cache and dispose resources.
+  /// NOTE: Does NOT close the broadcast StreamController since this is a singleton.
+  /// Closing would make the stream permanently unusable without an app restart.
   void dispose() {
-    _membershipStatusController.close();
+    // _membershipStatusController is intentionally NOT closed — singleton pattern.
     _debounceTimer?.cancel();
     _cachedMembershipStatus = null;
     _lastCheckTime = null;

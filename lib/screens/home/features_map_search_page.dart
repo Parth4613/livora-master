@@ -3,6 +3,8 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:geoflutterfire2/geoflutterfire2.dart';
 import 'package:buddy/config/theme.dart';
+import '../../widgets/maps/adaptive_map_view.dart';
+import '../../widgets/maps/maplibre_models.dart';
 
 class FeaturesMapSearchPage extends StatefulWidget {
   final LatLng center;
@@ -18,8 +20,7 @@ class FeaturesMapSearchPage extends StatefulWidget {
 }
 
 class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
-  late GoogleMapController _mapController;
-  Set<Marker> _markers = {};
+  List<MapMarkerData> _mapMarkers = [];
   List<Map<String, dynamic>> _results = [];
   bool _loading = true;
   Map<String, dynamic>? _selectedProperty;
@@ -43,7 +44,7 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
     final firestore = FirebaseFirestore.instance;
     final double radius = widget.radiusKm;
     final List<Map<String, dynamic>> allResults = [];
-    final Set<Marker> allMarkers = {};
+    final List<MapMarkerData> allMapMarkers = [];
 
     // Helper for adding markers
     void addMarker({
@@ -53,37 +54,28 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
       required String title,
       required Map<String, dynamic> data,
     }) {
-      BitmapDescriptor icon;
+      String colorHex;
       switch (type) {
         case 'Room':
-          icon = BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueAzure,
-          );
+          colorHex = '#0284C7';
           break;
         case 'Hostel/PG':
-          icon = BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueViolet,
-          );
+          colorHex = '#9333EA';
           break;
         case 'Service':
-          icon = BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueGreen,
-          );
+          colorHex = '#16A34A';
           break;
         default:
-          icon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueRed);
+          colorHex = '#EF4444';
       }
-      allMarkers.add(
-        Marker(
-          markerId: MarkerId('$type-$id'),
-          position: pos,
-          icon: icon,
-          infoWindow: InfoWindow(title: title, snippet: type),
-          onTap: () {
-            setState(() {
-              _selectedProperty = {...data, 'type': type, 'id': id};
-            });
-          },
+      allMapMarkers.add(
+        MapMarkerData(
+          id: id,
+          position: MapCoordinates(pos.latitude, pos.longitude),
+          title: title,
+          type: type,
+          colorHex: colorHex,
+          data: data,
         ),
       );
     }
@@ -112,7 +104,9 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
       } else if (expiryDateRaw is String) {
         try {
           expiryDate = DateTime.parse(expiryDateRaw);
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Date parse error: $e');
+        }
       }
       if (expiryDate != null && expiryDate.isBefore(DateTime.now())) {
         continue; // Skip expired
@@ -153,7 +147,9 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
       } else if (expiryDateRaw is String) {
         try {
           expiryDate = DateTime.parse(expiryDateRaw);
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Date parse error: $e');
+        }
       }
       if (expiryDate != null && expiryDate.isBefore(DateTime.now())) {
         continue; // Skip expired
@@ -194,7 +190,9 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
       } else if (expiryDateRaw is String) {
         try {
           expiryDate = DateTime.parse(expiryDateRaw);
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('Date parse error: $e');
+        }
       }
       if (expiryDate != null && expiryDate.isBefore(DateTime.now())) {
         continue; // Skip expired
@@ -212,7 +210,7 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
       }
     }
     setState(() {
-      _markers = allMarkers;
+      _mapMarkers = allMapMarkers;
       _results = allResults;
       _loading = false;
     });
@@ -463,25 +461,30 @@ class _FeaturesMapSearchPageState extends State<FeaturesMapSearchPage> {
       appBar: AppBar(title: const Text('Nearby Properties')),
       body: Stack(
         children: [
-          GoogleMap(
-            initialCameraPosition: CameraPosition(
-              target: widget.center,
-              zoom: 14,
+          AdaptiveMapView(
+            initialCenter: MapCoordinates(
+              widget.center.latitude,
+              widget.center.longitude,
             ),
-            onMapCreated: (controller) => _mapController = controller,
-            myLocationEnabled:
-                false, // Disable My Location layer to prevent permission errors
-            myLocationButtonEnabled: false, // Disable My Location button
-            markers: _markers,
-            circles: {
-              Circle(
-                circleId: const CircleId('search_radius'),
-                center: widget.center,
-                radius: widget.radiusKm * 1000,
-                fillColor: Colors.blue.withOpacity(0.1),
-                strokeColor: Colors.blue,
-                strokeWidth: 2,
+            initialZoom: 14,
+            markers: _mapMarkers,
+            circle: MapCircleData(
+              center: MapCoordinates(
+                widget.center.latitude,
+                widget.center.longitude,
               ),
+              radiusMeters: widget.radiusKm * 1000,
+            ),
+            onMarkerTap: (id) {
+              final match = _results.firstWhere(
+                (item) => item['id'] == id,
+                orElse: () => <String, dynamic>{},
+              );
+              if (match.isNotEmpty) {
+                setState(() {
+                  _selectedProperty = match;
+                });
+              }
             },
           ),
           if (_loading) const Center(child: CircularProgressIndicator()),

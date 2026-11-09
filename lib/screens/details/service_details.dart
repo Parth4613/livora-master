@@ -5,196 +5,23 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:buddy/config/theme.dart';
-import 'package:buddy/screens/chat/chat_screen.dart';
-import 'package:buddy/services/user_repository.dart';
 import 'package:buddy/services/membership_service.dart';
 import 'package:buddy/widgets/premium_plan_prompt_sheet.dart';
 import 'package:buddy/widgets/report_dialog.dart';
-
-class FullScreenImageGallery extends StatefulWidget {
-  final List<String> images;
-  final int initialIndex;
-
-  const FullScreenImageGallery({
-    super.key,
-    required this.images,
-    required this.initialIndex,
-  });
-
-  @override
-  _FullScreenImageGalleryState createState() => _FullScreenImageGalleryState();
-}
-
-class _FullScreenImageGalleryState extends State<FullScreenImageGallery> {
-  late PageController _pageController;
-  late int currentIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          GestureDetector(
-            onVerticalDragEnd: (details) {
-              if (details.primaryVelocity! > 0) {
-                Navigator.pop(context);
-              }
-            },
-            child: PageView.builder(
-              controller: _pageController,
-              onPageChanged: (index) {
-                setState(() {
-                  currentIndex = index;
-                });
-              },
-              itemCount: widget.images.length,
-              itemBuilder: (context, index) {
-                return Center(
-                  child: InteractiveViewer(
-                    minScale: 0.5,
-                    maxScale: 3.0,
-                    child: Image.network(
-                      widget.images[index],
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.error_outline,
-                                color: Colors.white,
-                                size: 48,
-                              ),
-                              SizedBox(height: 16),
-                              Text(
-                                'Failed to load image',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Center(
-                          child: CircularProgressIndicator(
-                            value:
-                                loadingProgress.expectedTotalBytes != null
-                                    ? loadingProgress.cumulativeBytesLoaded /
-                                        loadingProgress.expectedTotalBytes!
-                                    : null,
-                            color: Colors.white,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white),
-                onPressed: () => Navigator.pop(context),
-              ),
-              title: Text(
-                '${currentIndex + 1}/${widget.images.length}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: BuddyTheme.fontSizeMd,
-                ),
-              ),
-              centerTitle: true,
-            ),
-          ),
-          // Navigation arrows for web
-          if (widget.images.length > 1) ...[
-            Positioned(
-              left: 16,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: IconButton(
-                  icon: Icon(Icons.chevron_left, color: Colors.white, size: 32),
-                  onPressed:
-                      currentIndex > 0
-                          ? () {
-                            _pageController.previousPage(
-                              duration: Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          }
-                          : null,
-                ),
-              ),
-            ),
-            Positioned(
-              right: 16,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: IconButton(
-                  icon: Icon(
-                    Icons.chevron_right,
-                    color: Colors.white,
-                    size: 32,
-                  ),
-                  onPressed:
-                      currentIndex < widget.images.length - 1
-                          ? () {
-                            _pageController.nextPage(
-                              duration: Duration(milliseconds: 300),
-                              curve: Curves.easeInOut,
-                            );
-                          }
-                          : null,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
+import 'package:buddy/widgets/common/listed_by_card.dart';
+import 'package:buddy/widgets/common/listing_bottom_action_bar.dart';
+import 'package:buddy/widgets/common/full_screen_image_gallery.dart';
+import 'package:buddy/utils/date_helper.dart';
 
 class ServiceData {
   final String acStatus;
   final List<String> additionalPhotos;
-  final String chargeType;
   final String charges;
   final String closingTime;
   final String contact;
   final String coverPhoto;
   final String createdAt;
   final String description;
-  final String email;
-  final String expiryDate;
   final bool hasInternet;
   final bool hasStudyCabin;
   final String libraryType;
@@ -202,12 +29,10 @@ class ServiceData {
   final String offDay;
   final String openingTime;
   final int seatingCapacity;
-  final String selectedPlan;
   final String serviceName;
   final String serviceType;
   final String serviceTypeOther; // Added for Other type
   final String userId;
-  final bool visibility;
   final String priceRange; // Added for cafe
   final bool hasSeating; // Added for cafe
   final String pricing; // Added for other service type
@@ -230,17 +55,12 @@ class ServiceData {
     required this.location,
     required this.description,
     required this.contact,
-    required this.email,
     required this.openingTime,
     required this.closingTime,
-    required this.selectedPlan,
     required this.userId,
-    required this.visibility,
     required this.createdAt,
-    required this.expiryDate,
     required this.acStatus,
     required this.additionalPhotos,
-    required this.chargeType,
     required this.charges,
     required this.coverPhoto,
     required this.hasInternet,
@@ -273,7 +93,6 @@ class ServiceData {
     return ServiceData(
       acStatus: data['acStatus'] ?? '',
       additionalPhotos: List<String>.from(data['additionalPhotos'] ?? []),
-      chargeType: data['chargeType'] ?? '',
       charges: data['charges'] ?? '',
       closingTime: data['closingTime'] ?? '',
       contact: data['contact'] ?? '',
@@ -281,9 +100,6 @@ class ServiceData {
       createdAt:
           data['createdAt'] != null ? _formatDate(data['createdAt']) : '',
       description: data['description'] ?? '',
-      email: data['email'] ?? '',
-      expiryDate:
-          data['expiryDate'] != null ? _formatDate(data['expiryDate']) : '',
       hasInternet: data['hasInternet'] ?? false,
       hasStudyCabin: data['hasStudyCabin'] ?? false,
       libraryType: data['libraryType'] ?? '',
@@ -294,13 +110,11 @@ class ServiceData {
           data['seatingCapacity'] is String
               ? int.tryParse(data['seatingCapacity']) ?? 0
               : data['seatingCapacity'] ?? 0,
-      selectedPlan: data['selectedPlan'] ?? '',
       serviceName: data['serviceName'] ?? '',
       serviceType: data['serviceType'] ?? '',
       userId: data['userId'] ?? '',
       hasHomeDelivery: data['hasHomeDelivery'] ?? false,
       hasTiffinService: data['hasTiffinService'] ?? false,
-      visibility: data['visibility'] ?? false,
       priceRange: data['priceRange'] ?? '',
       hasSeating: data['hasSeating'] ?? false,
       serviceTypeOther: data['serviceTypeOther'] ?? '',
@@ -320,30 +134,7 @@ class ServiceData {
   }
 }
 
-String _formatDate(dynamic date) {
-  if (date == null) return '';
-
-  try {
-    DateTime dateTime;
-    if (date is DateTime) {
-      dateTime = date;
-    } else if (date is Timestamp) {
-      dateTime = date.toDate();
-    } else if (date is String) {
-      // Try to parse the string as a DateTime
-      dateTime = DateTime.parse(date);
-    } else {
-      return '';
-    }
-
-    // Format as DD-MM-YYYY
-    return '${dateTime.day.toString().padLeft(2, '0')}-'
-        '${dateTime.month.toString().padLeft(2, '0')}-'
-        '${dateTime.year}';
-  } catch (e) {
-    return '';
-  }
-}
+String _formatDate(dynamic date) => DateHelper.formatDate(date);
 
 class ServiceDetailsScreen extends StatefulWidget {
   final String serviceId;
@@ -1091,11 +882,6 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
   Widget _buildLibraryType() {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardColor =
-        isDark
-            ? Color.alphaBlend(Colors.white.withOpacity(0.06), theme.cardColor)
-            : Color.alphaBlend(Colors.black.withOpacity(0.04), theme.cardColor);
     final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.black;
 
     return serviceData.serviceType.toLowerCase() == 'library'
@@ -1386,163 +1172,18 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   Widget _buildOwnerInfo() {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardColor =
-        isDark
-            ? Color.alphaBlend(Colors.white.withOpacity(0.06), theme.cardColor)
-            : Color.alphaBlend(Colors.black.withOpacity(0.04), theme.cardColor);
-    final textPrimary = theme.textTheme.bodyLarge?.color ?? Colors.black;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Listed By',
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-            color: textPrimary,
-          ),
-        ),
-        const SizedBox(height: BuddyTheme.spacingMd),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-            border: Border.all(
-              color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
-            ),
-          ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: BuddyTheme.primaryColor.withOpacity(0.1),
-                child: Icon(Icons.person, color: BuddyTheme.primaryColor),
-              ),
-              const SizedBox(width: BuddyTheme.spacingMd),
-              Text(
-                serviceData.serviceName ?? 'Unknown',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildContactItem(IconData icon, String? text) {
-    if (text == null || text.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4.0),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: BuddyTheme.primaryColor),
-          const SizedBox(width: BuddyTheme.spacingSm),
-          Text(
-            text,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyLarge?.copyWith(color: BuddyTheme.primaryColor),
-          ),
-        ],
-      ),
+    return ListedByCard(
+      name:
+          serviceData.serviceName.isEmpty ? 'Unknown' : serviceData.serviceName,
     );
   }
 
   Widget _buildBottomActions() {
-    final hasPhone = serviceData.contact.isNotEmpty;
-    return Container(
-      padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed:
-                    hasPhone
-                        ? () async {
-                          if (!await UserRepository.hasActivePlan()) {
-                            showModalBottomSheet(
-                              context: context,
-                              backgroundColor: Colors.transparent,
-                              isScrollControlled: true,
-                              builder: (ctx) => PremiumPlanPromptSheet(),
-                            );
-                            return;
-                          }
-                          final Uri phoneUri = Uri(
-                            scheme: 'tel',
-                            path: serviceData.contact,
-                          );
-                          await launchUrl(phoneUri);
-                        }
-                        : null,
-                icon: const Icon(Icons.phone),
-                label: const Text('Call'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BuddyTheme.primaryColor,
-                ),
-              ),
-            ),
-            const SizedBox(width: BuddyTheme.spacingMd),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  if (!await UserRepository.hasActivePlan()) {
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      isScrollControlled: true,
-                      builder: (ctx) => PremiumPlanPromptSheet(),
-                    );
-                    return;
-                  }
-                  final otherUserId = serviceData.userId;
-                  final otherUserName = serviceData.serviceName ?? 'User';
-                  final currentUserId = FirebaseAuth.instance.currentUser?.uid;
-                  if (otherUserId.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No user ID found for this user.'),
-                      ),
-                    );
-                    return;
-                  }
-                  if (currentUserId == otherUserId) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('You cannot chat with yourself.'),
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (context) => ChatScreen(
-                            otherUserId: otherUserId,
-                            otherUserName: otherUserName,
-                          ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.chat),
-                label: const Text('Message'),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return ListingBottomActionBar(
+      phone: serviceData.contact,
+      otherUserId: serviceData.userId,
+      otherUserName:
+          serviceData.serviceName.isEmpty ? 'User' : serviceData.serviceName,
     );
   }
 

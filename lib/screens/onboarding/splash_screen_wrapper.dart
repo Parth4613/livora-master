@@ -24,11 +24,11 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
     super.initState();
     _loadBanners();
     _checkUserDoc();
-    
+
     // Add a safety timeout to prevent getting stuck
     Future.delayed(const Duration(seconds: 15), () {
       if (mounted && _showSplash) {
-        print('Splash screen timeout - forcing navigation to home');
+        debugPrint('Splash screen timeout - forcing navigation to home');
         setState(() {
           _showSplash = false;
           _bannersLoaded = true;
@@ -44,7 +44,7 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
           .collection('promo_banners')
           .get()
           .timeout(const Duration(seconds: 10));
-      
+
       if (mounted) {
         setState(() {
           if (bannersSnap.docs.isNotEmpty) {
@@ -84,10 +84,10 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
           }
           _bannersLoaded = true;
         });
-        
+
         // Wait a bit for the splash animation to complete
         await Future.delayed(const Duration(milliseconds: 500));
-        
+
         if (mounted) {
           setState(() {
             _showSplash = false;
@@ -95,7 +95,7 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
         }
       }
     } catch (e) {
-      print('Error loading banners: $e');
+      debugPrint('Error loading banners: $e');
       // If there's an error, still proceed with default banners
       if (mounted) {
         setState(() {
@@ -131,9 +131,9 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
           ];
           _bannersLoaded = true;
         });
-        
+
         await Future.delayed(const Duration(milliseconds: 500));
-        
+
         if (mounted) {
           setState(() {
             _showSplash = false;
@@ -146,7 +146,11 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
   Future<void> _checkUserDoc() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .get();
       setState(() {
         _userDocChecked = true;
         _userDocExists = doc.exists;
@@ -176,4 +180,4 @@ class _SplashScreenWrapperState extends State<SplashScreenWrapper> {
       }
     }
   }
-} 
+}

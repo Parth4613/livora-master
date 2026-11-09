@@ -15,21 +15,21 @@ class AuthOptionsPage extends StatefulWidget {
 
 class _AuthOptionsPageState extends State<AuthOptionsPage> {
   bool _isGoogleLoading = false;
-  
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return Stack(
       children: [
         Scaffold(
-          backgroundColor: isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFF),
+          backgroundColor:
+              isDark ? const Color(0xFF121212) : const Color(0xFFF8FAFF),
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             elevation: 0,
-            systemOverlayStyle: isDark 
-              ? SystemUiOverlayStyle.light 
-              : SystemUiOverlayStyle.dark,
+            systemOverlayStyle:
+                isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
             iconTheme: IconThemeData(
               color: isDark ? Colors.white : const Color(0xFF1E3A8A),
             ),
@@ -53,9 +53,7 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
           Positioned.fill(
             child: Container(
               color: Colors.black.withOpacity(0.4),
-              child: const Center(
-                child: CircularProgressIndicator(),
-              ),
+              child: const Center(child: CircularProgressIndicator()),
             ),
           ),
       ],
@@ -74,17 +72,16 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2)).withOpacity(0.3),
+                color: (isDark
+                        ? const Color(0xFF2C3E50)
+                        : const Color(0xFF4A90E2))
+                    .withOpacity(0.3),
                 blurRadius: 8,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: const Icon(
-            Icons.lock_outline,
-            color: Colors.white,
-            size: 24,
-          ),
+          child: const Icon(Icons.lock_outline, color: Colors.white, size: 24),
         ),
         const SizedBox(height: 32),
         Text(
@@ -101,7 +98,10 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
           'Choose how you\'d like to sign in',
           style: TextStyle(
             fontSize: 16,
-            color: isDark ? Colors.white.withOpacity(0.9) : const Color(0xFF64748B),
+            color:
+                isDark
+                    ? Colors.white.withOpacity(0.9)
+                    : const Color(0xFF64748B),
             fontWeight: FontWeight.w400,
           ),
         ),
@@ -128,7 +128,8 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2)).withOpacity(0.3),
+            color: (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2))
+                .withOpacity(0.3),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -143,11 +144,7 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Icon(
-                  Icons.email_outlined,
-                  color: Colors.white,
-                  size: 20,
-                ),
+                Icon(Icons.email_outlined, color: Colors.white, size: 20),
                 SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -174,11 +171,7 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
                     ],
                   ),
                 ),
-                Icon(
-                  Icons.arrow_forward_ios,
-                  color: Colors.white70,
-                  size: 16,
-                ),
+                Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
               ],
             ),
           ),
@@ -194,13 +187,21 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
     try {
       if (kIsWeb) {
         GoogleAuthProvider googleProvider = GoogleAuthProvider();
-        final userCredential = await FirebaseAuth.instance.signInWithPopup(googleProvider);
+        final userCredential = await FirebaseAuth.instance.signInWithPopup(
+          googleProvider,
+        );
         final user = userCredential.user;
         if (user == null) {
-          setState(() { _isGoogleLoading = false; });
+          setState(() {
+            _isGoogleLoading = false;
+          });
           return;
         }
-        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        final doc =
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(user.uid)
+                .get();
         if (!doc.exists) {
           final result = await Navigator.push<Map<String, String>>(
             context,
@@ -208,20 +209,33 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
               builder: (context) => GoogleProfileCompletionPage(),
             ),
           );
-          if (result == null || result['username'] == null || result['phone'] == null) {
+          if (result == null ||
+              result['username'] == null ||
+              result['phone'] == null) {
             await FirebaseAuth.instance.signOut();
-            setState(() { _isGoogleLoading = false; });
+            setState(() {
+              _isGoogleLoading = false;
+            });
             return;
           }
-          await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-            'username': result['username'],
-            'phone': result['phone'],
-            'createdAt': DateTime.now().toIso8601String(),
-          });
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .set({
+                'userId': user.uid,
+                'username': result['username'],
+                'phone': result['phone'],
+                'email': user.email ?? '',
+                'profileImageUrl': user.photoURL ?? '',
+                'accountStatus': 'active',
+                'createdAt': DateTime.now().toIso8601String(),
+              });
           await user.updateDisplayName(result['username']);
         }
         if (mounted) {
-          setState(() { _isGoogleLoading = false; });
+          setState(() {
+            _isGoogleLoading = false;
+          });
           Navigator.pushReplacementNamed(context, '/home');
         }
         return;
@@ -229,21 +243,32 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
       await GoogleSignIn().signOut();
       final GoogleSignInAccount? googleUser = await GoogleSignIn().signIn();
       if (googleUser == null) {
-        setState(() { _isGoogleLoading = false; });
+        setState(() {
+          _isGoogleLoading = false;
+        });
         return;
       }
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
       final credential = GoogleAuthProvider.credential(
         accessToken: googleAuth.accessToken,
         idToken: googleAuth.idToken,
       );
-      final userCredential = await FirebaseAuth.instance.signInWithCredential(credential);
+      final userCredential = await FirebaseAuth.instance.signInWithCredential(
+        credential,
+      );
       final user = userCredential.user;
       if (user == null) {
-        setState(() { _isGoogleLoading = false; });
+        setState(() {
+          _isGoogleLoading = false;
+        });
         return;
       }
-      final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+      final doc =
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(user.uid)
+              .get();
       if (!doc.exists) {
         final result = await Navigator.push<Map<String, String>>(
           context,
@@ -251,30 +276,42 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
             builder: (context) => GoogleProfileCompletionPage(),
           ),
         );
-        if (result == null || result['username'] == null || result['phone'] == null) {
-          setState(() { _isGoogleLoading = false; });
+        if (result == null ||
+            result['username'] == null ||
+            result['phone'] == null) {
+          setState(() {
+            _isGoogleLoading = false;
+          });
           await GoogleSignIn().signOut();
           await FirebaseAuth.instance.signOut();
           return;
         }
         await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+          'userId': user.uid,
           'username': result['username'],
           'phone': result['phone'],
+          'email': user.email ?? '',
+          'profileImageUrl': user.photoURL ?? '',
+          'accountStatus': 'active',
           'createdAt': DateTime.now().toIso8601String(),
-        });
+        }, SetOptions(merge: true));
         await user.updateDisplayName(result['username']);
       }
       if (mounted) {
-        setState(() { _isGoogleLoading = false; });
+        setState(() {
+          _isGoogleLoading = false;
+        });
         Navigator.pushReplacementNamed(context, '/home');
       }
     } catch (e, stack) {
-      setState(() { _isGoogleLoading = false; });
-      print('Google sign-in failed: $e');
-      print(stack);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Google sign-in failed: $e')),
-      );
+      setState(() {
+        _isGoogleLoading = false;
+      });
+      debugPrint('Google sign-in failed: $e');
+      debugPrint('Stack trace: $stack');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Google sign-in failed: $e')));
     }
   }
 
@@ -287,7 +324,8 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2)).withOpacity(0.3),
+            color: (isDark ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2))
+                .withOpacity(0.3),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -302,11 +340,7 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
             padding: EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Icon(
-                  Icons.phone_outlined,
-                  color: Colors.white,
-                  size: 20,
-                ),
+                Icon(Icons.phone_outlined, color: Colors.white, size: 20),
                 SizedBox(width: 16),
                 Expanded(
                   child: Text(
@@ -318,11 +352,7 @@ class _AuthOptionsPageState extends State<AuthOptionsPage> {
                     ),
                   ),
                 ),
-                Icon(
-                  Icons.arrow_forward_ios,
-                  color: Colors.white70,
-                  size: 16,
-                ),
+                Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
               ],
             ),
           ),

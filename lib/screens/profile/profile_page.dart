@@ -16,6 +16,8 @@ import 'package:buddy/services/user_repository.dart';
 import 'package:buddy/services/optimized_image_service.dart';
 import 'package:buddy/services/performance_monitor_service.dart';
 import 'package:buddy/services/membership_service.dart';
+import 'package:buddy/widgets/common/verification_badge.dart';
+import 'package:buddy/screens/profile/verification_sheet.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -83,7 +85,7 @@ class _ProfilePageState extends State<ProfilePage> {
         });
       }
     } catch (e) {
-      print('Error loading membership status: $e');
+      debugPrint('Error loading membership status: $e');
     }
   }
 
@@ -119,7 +121,7 @@ class _ProfilePageState extends State<ProfilePage> {
             // Update email if changed in Firestore
             if (firestoreEmail != null && firestoreEmail != _user?.email) {
               try {
-                await _user?.updateEmail(firestoreEmail);
+                await _user?.verifyBeforeUpdateEmail(firestoreEmail);
                 await _user?.reload();
                 setState(() {
                   _user = FirebaseAuth.instance.currentUser;
@@ -301,23 +303,47 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  void _openVerificationSheet() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const VerificationSheet(),
+    );
+  }
+
   Widget _buildUserNameSection(bool isDark) {
     final isPhoneUser =
         _user?.providerData.any((p) => p.providerId == 'phone') == true;
+    final name =
+        _user?.displayName?.isNotEmpty == true
+            ? _user!.displayName!
+            : (_firestoreEmail != null && _firestoreEmail!.trim().isNotEmpty)
+            ? _firestoreEmail!.split('@')[0].toUpperCase()
+            : (_user?.phoneNumber ?? 'Guest User');
     return Column(
       children: [
-        Text(
-          _user?.displayName?.isNotEmpty == true
-              ? _user!.displayName!
-              : (_firestoreEmail != null && _firestoreEmail!.trim().isNotEmpty)
-              ? _firestoreEmail!.split('@')[0].toUpperCase()
-              : (_user?.phoneNumber ?? 'Guest User'),
-          style: TextStyle(
-            fontSize: 28,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white : Colors.black,
-            letterSpacing: 0.5,
-          ),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            Text(
+              name,
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: isDark ? Colors.white : Colors.black,
+                letterSpacing: 0.5,
+              ),
+            ),
+            VerificationBadge(
+              userId: _user?.uid,
+              size: 20,
+              showLabel: true,
+              onTap: _openVerificationSheet,
+            ),
+          ],
         ),
       ],
     );
@@ -345,6 +371,13 @@ class _ProfilePageState extends State<ProfilePage> {
                 color: isDark ? Colors.white : Colors.black,
               ),
             ),
+          ),
+          _buildMenuOption(
+            icon: Icons.verified_user_outlined,
+            iconColor: const Color(0xFF10B981),
+            title: 'Verification Center',
+            onTap: _openVerificationSheet,
+            isDark: isDark,
           ),
           _buildMenuOption(
             icon: Icons.person_outline,

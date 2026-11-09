@@ -16,6 +16,8 @@ import '../services/rate_limit_service.dart';
 import 'package:buddy/screens/payment/payment_success_page.dart';
 import 'package:buddy/screens/payment/payment_failed_page.dart';
 import 'package:buddy/services/payment_service.dart';
+import 'package:buddy/widgets/common/plan_selection_card.dart';
+import 'package:buddy/widgets/common/form_step_header.dart';
 
 class RoomRequestForm extends StatefulWidget {
   const RoomRequestForm({super.key});
@@ -347,20 +349,20 @@ class _RoomRequestFormState extends State<RoomRequestForm>
 
   Future<String?> _uploadProfileImageIfNeeded() async {
     if (_profileImage == null) {
-      print('No profile image selected for upload');
+      debugPrint('No profile image selected for upload');
       return null;
     }
 
     setState(() => _isUploading = true);
     try {
-      print('Uploading profile image: ${_profileImage!.path}');
+      debugPrint('Uploading profile image: ${_profileImage!.path}');
       final url = await FirebaseStorageService.uploadImage(
         kIsWeb ? _profileImage : _profileImage!.path,
       );
-      print('Profile image uploaded successfully: $url');
+      debugPrint('Profile image uploaded successfully: $url');
       return url;
     } catch (e) {
-      print('Error uploading profile image: $e');
+      debugPrint('Error uploading profile image: $e');
       ValidationSnackBar.showError(context, 'Error uploading image: $e');
       return null;
     } finally {
@@ -371,7 +373,7 @@ class _RoomRequestFormState extends State<RoomRequestForm>
   Future<void> _submitForm() async {
     // Prevent double submission
     if (_isSubmitting) {
-      print('Submission already in progress, ignoring duplicate click');
+      debugPrint('Submission already in progress, ignoring duplicate click');
       return;
     }
 
@@ -401,7 +403,7 @@ class _RoomRequestFormState extends State<RoomRequestForm>
         return;
       }
     } catch (e) {
-      print('Rate limit check error: $e');
+      debugPrint('Rate limit check error: $e');
       // Continue - fail open
     }
 
@@ -445,23 +447,7 @@ class _RoomRequestFormState extends State<RoomRequestForm>
       }
 
       // Plan expiry logic
-      Duration planDuration;
-      switch (_selectedPlan) {
-        case '1Day':
-          planDuration = const Duration(days: 1);
-          break;
-        case '7Day':
-          planDuration = const Duration(days: 7);
-          break;
-        case '15Day':
-          planDuration = const Duration(days: 15);
-          break;
-        case '1Month':
-          planDuration = const Duration(days: 30);
-          break;
-        default:
-          planDuration = const Duration(days: 1);
-      }
+      final planDuration = getPlanDuration(_selectedPlan);
       final now = DateTime.now();
       final expiryDate = now.add(planDuration);
 
@@ -472,17 +458,31 @@ class _RoomRequestFormState extends State<RoomRequestForm>
 
       final requestData = {
         'userId': userId,
+        'uid': userId,
         'type': 'flatmate',
+        'title':
+            'Room/Flatmate Request in ${_locationController.text.isNotEmpty ? _locationController.text : "City"}',
+        'description':
+            'Looking for room/flatmate accommodation. Budget: ${_minBudgetController.text.isNotEmpty ? _minBudgetController.text : "As specified"}. Preference: $_preferredRoomType.',
         'name': username, // Automatically use username from account
         'phone': phone,
         'email': user.email ?? '',
         'age': _ageController.text,
         'gender': _gender,
         'occupation': _occupation,
-        'budget':
-            _minBudgetController
-                .text, // Assuming _minBudgetController is the budget field
-        'location': _locationController.text,
+        'budget': _minBudgetController.text,
+        'rent':
+            _minBudgetController.text.isNotEmpty
+                ? (int.tryParse(_minBudgetController.text) ?? 100)
+                : 100,
+        'price':
+            _minBudgetController.text.isNotEmpty
+                ? (int.tryParse(_minBudgetController.text) ?? 100)
+                : 100,
+        'location':
+            _locationController.text.isNotEmpty
+                ? _locationController.text
+                : 'Location Specified',
         'roomType': _preferredRoomType,
         'preferredRoomSize': _preferredRoomSize,
         'preferredFlatmates': _preferredFlatmates,
@@ -504,18 +504,22 @@ class _RoomRequestFormState extends State<RoomRequestForm>
         'visibility':
             false, // Set to false initially, will be true after payment
         'paymentStatus': 'pending',
-        'latitude': null, // Placeholder, needs actual implementation
-        'longitude': null, // Placeholder, needs actual implementation
+        'latitude': null,
+        'longitude': null,
       };
 
-      print('Submitting flatmate request with data: ${requestData.toString()}');
+      debugPrint(
+        'Submitting flatmate request with data: ${requestData.toString()}',
+      );
 
       // First, create the request with pending payment status
       final docRef = await FirebaseFirestore.instance
           .collection('listings')
           .add(requestData);
 
-      print('Flatmate request submitted successfully with ID: ${docRef.id}');
+      debugPrint(
+        'Flatmate request submitted successfully with ID: ${docRef.id}',
+      );
 
       // Initiate Payment Flow
       await PaymentService().initiatePayment(
@@ -560,13 +564,13 @@ class _RoomRequestFormState extends State<RoomRequestForm>
       );
 
       // Cache invalidation handled by OptimizedDataService
-      print('Flatmate cache invalidated');
+      debugPrint('Flatmate cache invalidated');
     } catch (e) {
       // Close loading dialog if still open
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
-      print('Error submitting flatmate request: $e');
+      debugPrint('Error submitting flatmate request: $e');
       if (mounted) {
         ValidationSnackBar.showError(context, 'Error submitting request: $e');
       }
@@ -995,193 +999,21 @@ class _RoomRequestFormState extends State<RoomRequestForm>
     required bool isSelected,
     required VoidCallback onSelect,
   }) {
-    String duration = planName;
-    bool hasDiscount = discountedPrice > 0 && discountedPrice < actualPrice;
-    String formattedActual = '₹${actualPrice.toStringAsFixed(0)}';
-    String formattedDiscounted =
-        hasDiscount ? '₹${discountedPrice.toStringAsFixed(0)}' : '';
-    return TweenAnimationBuilder<double>(
-      duration: const Duration(milliseconds: 600),
-      tween: Tween(begin: 0.0, end: 1.0),
-      builder: (context, value, child) {
-        return Transform.scale(
-          scale: 0.8 + (0.2 * value),
-          child: Opacity(
-            opacity: value,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: onSelect,
-                borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-                  decoration: BoxDecoration(
-                    color:
-                        isSelected
-                            ? BuddyTheme.primaryColor.withOpacity(0.1)
-                            : cardColor,
-                    borderRadius: BorderRadius.circular(
-                      BuddyTheme.borderRadiusMd,
-                    ),
-                    border: Border.all(
-                      color:
-                          isSelected
-                              ? BuddyTheme.primaryColor
-                              : Colors.grey.withOpacity(0.3),
-                      width: isSelected ? 2 : 1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.access_time,
-                        color:
-                            isSelected ? BuddyTheme.primaryColor : Colors.grey,
-                      ),
-                      const SizedBox(width: BuddyTheme.spacingMd),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              duration,
-                              style: TextStyle(
-                                color:
-                                    isSelected
-                                        ? BuddyTheme.primaryColor
-                                        : textPrimary,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: BuddyTheme.spacingXs),
-                            Text(
-                              'Keep your listing active for ${duration.toLowerCase()}',
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (hasDiscount) ...[
-                        Text(
-                          formattedDiscounted,
-                          style: TextStyle(
-                            color:
-                                isSelected
-                                    ? BuddyTheme.primaryColor
-                                    : Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          formattedActual,
-                          style: TextStyle(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            decoration: TextDecoration.lineThrough,
-                          ),
-                        ),
-                      ] else ...[
-                        Text(
-                          formattedActual,
-                          style: TextStyle(
-                            color:
-                                isSelected
-                                    ? BuddyTheme.primaryColor
-                                    : textPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
+    return PlanSelectionCard(
+      planName: planName,
+      actualPrice: actualPrice,
+      discountedPrice: discountedPrice,
+      isSelected: isSelected,
+      onSelect: onSelect,
     );
   }
 
   Widget _buildPlanInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            BuddyTheme.primaryColor.withOpacity(0.1),
-            BuddyTheme.primaryColor.withOpacity(0.05),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusMd),
-        border: Border.all(color: BuddyTheme.primaryColor.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.info_outline, color: BuddyTheme.primaryColor),
-              const SizedBox(width: BuddyTheme.spacingSm),
-              Text(
-                'Plan Benefits',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: BuddyTheme.primaryColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: BuddyTheme.spacingSm),
-          Text(
-            '• Your listing will be active for the selected duration\n'
-            '• Featured placement in search results\n'
-            '• Email notifications for interested users\n'
-            '• Option to extend duration later',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: BuddyTheme.textSecondaryColor,
-            ),
-          ),
-        ],
-      ),
-    );
+    return const PlanInfoCard();
   }
 
   Widget _buildStepHeader(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: BuddyTheme.spacingXs),
-        Text(
-          subtitle,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: BuddyTheme.textSecondaryColor,
-          ),
-        ),
-      ],
-    );
+    return FormStepHeader(title: title, subtitle: subtitle);
   }
 
   Widget _buildAnimatedTextField({
@@ -1678,12 +1510,12 @@ class _RoomRequestFormState extends State<RoomRequestForm>
         setState(() {
           _profileImage = pickedFile;
         });
-        print('Image picked: ${pickedFile.path}');
-        print('Image name: ${pickedFile.name}');
-        print('Image size: ${await pickedFile.length()} bytes');
+        debugPrint('Image picked: ${pickedFile.path}');
+        debugPrint('Image name: ${pickedFile.name}');
+        debugPrint('Image size: ${await pickedFile.length()} bytes');
       }
     } catch (e) {
-      print('Error picking image: $e');
+      debugPrint('Error picking image: $e');
       ValidationSnackBar.showError(context, 'Error picking image: $e');
     }
   }
@@ -1728,7 +1560,7 @@ class _RoomRequestFormState extends State<RoomRequestForm>
                                         error,
                                         stackTrace,
                                       ) {
-                                        print(
+                                        debugPrint(
                                           'Error loading web image: $error',
                                         );
                                         return Container(
@@ -1753,7 +1585,7 @@ class _RoomRequestFormState extends State<RoomRequestForm>
                                         error,
                                         stackTrace,
                                       ) {
-                                        print(
+                                        debugPrint(
                                           'Error loading mobile image: $error',
                                         );
                                         return Container(

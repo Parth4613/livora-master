@@ -126,7 +126,7 @@ exports.getReports = onCall({ maxInstances: 3 }, async (request) => {
 
         // Check if user is admin
         const userDoc = await db.collection('users').doc(userId).get();
-        if (!userDoc.exists || !userDoc.data().isAdmin) {
+        if (!userDoc.exists || userDoc.data().accountStatus !== 'admin') {
             throw new Error("Admin access required");
         }
 

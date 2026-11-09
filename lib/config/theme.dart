@@ -2,29 +2,53 @@ import 'package:flutter/material.dart';
 
 class BuddyTheme {
   // Primary colors
-  static const Color primaryColor = Color(0xFF3D82F2);  // Blue color from the app images
-  static const Color secondaryColor = Color(0xFF6BBBF7);  // Lighter blue for secondary elements
-  static const Color accentColor = Color(0xFF2D9CDB);  // Accent color for highlights
+  static const Color primaryColor = Color(
+    0xFF3D82F2,
+  ); // Blue color from the app images
+  static const Color secondaryColor = Color(
+    0xFF6BBBF7,
+  ); // Lighter blue for secondary elements
+  static const Color accentColor = Color(
+    0xFF2D9CDB,
+  ); // Accent color for highlights
 
   // Text colors
-  static const Color textPrimaryColor = Color(0xFF2C3A47);  // Dark color for primary text
-  static const Color textSecondaryColor = Color(0xFF7F8C8D);  // Gray for secondary text
-  static const Color textLightColor = Color(0xFFFFFFFF);  // White text for dark backgrounds
+  static const Color textPrimaryColor = Color(
+    0xFF2C3A47,
+  ); // Dark color for primary text
+  static const Color textSecondaryColor = Color(
+    0xFF7F8C8D,
+  ); // Gray for secondary text
+  static const Color textLightColor = Color(
+    0xFFFFFFFF,
+  ); // White text for dark backgrounds
 
   // Background colors
-  static const Color backgroundPrimaryColor = Color(0xFFFFFFFF);  // White for primary background
-  static const Color backgroundSecondaryColor = Color(0xFFF5F6FA);  // Light gray for secondary background
-  static const Color cardColor = Color(0xFFFFFFFF);  // White for cards
+  static const Color backgroundPrimaryColor = Color(
+    0xFFFFFFFF,
+  ); // White for primary background
+  static const Color backgroundSecondaryColor = Color(
+    0xFFF5F6FA,
+  ); // Light gray for secondary background
+  static const Color cardColor = Color(0xFFFFFFFF); // White for cards
 
   // Status colors
-  static const Color successColor = Color(0xFF2ECC71);  // Green for success states
-  static const Color warningColor = Color(0xFFF1C40F);  // Yellow for warning states
-  static const Color errorColor = Color(0xFFE74C3C);  // Red for error states
-  static const Color infoColor = Color(0xFF3498DB);  // Blue for information states
+  static const Color successColor = Color(
+    0xFF2ECC71,
+  ); // Green for success states
+  static const Color warningColor = Color(
+    0xFFF1C40F,
+  ); // Yellow for warning states
+  static const Color errorColor = Color(0xFFE74C3C); // Red for error states
+  static const Color infoColor = Color(
+    0xFF3498DB,
+  ); // Blue for information states
 
   // Border and divider colors
-  static const Color borderColor = Color(0xFFE0E0E0);  // Light gray for borders
-  static const Color dividerColor = Color(0xFFECECEC);  // Lighter gray for dividers
+  static const Color borderColor = Color(0xFFE0E0E0); // Light gray for borders
+  static const Color dividerColor = Color(
+    0xFFECECEC,
+  ); // Lighter gray for dividers
 
   // Button colors
   static const Color buttonPrimaryColor = primaryColor;
@@ -71,17 +95,31 @@ class BuddyTheme {
   static const double iconSizeXl = 48.0;
 
   // Validation colors
-  static const Color validationSuccessColor = Color(0xFF27AE60);  // Darker green for success
-  static const Color validationErrorColor = Color(0xFFE74C3C);    // Red for errors
-  static const Color validationWarningColor = Color(0xFFF39C12);  // Orange for warnings
-  static const Color validationInfoColor = Color(0xFF3498DB);     // Blue for info
-  static const Color validationNeutralColor = Color(0xFF95A5A6);  // Gray for neutral states
+  static const Color validationSuccessColor = Color(
+    0xFF27AE60,
+  ); // Darker green for success
+  static const Color validationErrorColor = Color(0xFFE74C3C); // Red for errors
+  static const Color validationWarningColor = Color(
+    0xFFF39C12,
+  ); // Orange for warnings
+  static const Color validationInfoColor = Color(0xFF3498DB); // Blue for info
+  static const Color validationNeutralColor = Color(
+    0xFF95A5A6,
+  ); // Gray for neutral states
 
   // Validation background colors
-  static const Color validationSuccessBgColor = Color(0xFFD5F4E6);  // Light green background
-  static const Color validationErrorBgColor = Color(0xFFFADBD8);    // Light red background
-  static const Color validationWarningBgColor = Color(0xFFFDEAA7);  // Light orange background
-  static const Color validationInfoBgColor = Color(0xFFD6EAF8);     // Light blue background
+  static const Color validationSuccessBgColor = Color(
+    0xFFD5F4E6,
+  ); // Light green background
+  static const Color validationErrorBgColor = Color(
+    0xFFFADBD8,
+  ); // Light red background
+  static const Color validationWarningBgColor = Color(
+    0xFFFDEAA7,
+  ); // Light orange background
+  static const Color validationInfoBgColor = Color(
+    0xFFD6EAF8,
+  ); // Light blue background
 
   // Validation border colors
   static const Color validationSuccessBorderColor = Color(0xFFA9DFBF);
@@ -192,18 +230,9 @@ class BuddyTheme {
         fontWeight: FontWeight.w600,
         color: textPrimaryColor,
       ),
-      bodyLarge: TextStyle(
-        fontSize: fontSizeMd,
-        color: textPrimaryColor,
-      ),
-      bodyMedium: TextStyle(
-        fontSize: fontSizeSm,
-        color: textPrimaryColor,
-      ),
-      bodySmall: TextStyle(
-        fontSize: fontSizeXs,
-        color: textSecondaryColor,
-      ),
+      bodyLarge: TextStyle(fontSize: fontSizeMd, color: textPrimaryColor),
+      bodyMedium: TextStyle(fontSize: fontSizeSm, color: textPrimaryColor),
+      bodySmall: TextStyle(fontSize: fontSizeXs, color: textSecondaryColor),
       labelLarge: TextStyle(
         fontSize: fontSizeSm,
         fontWeight: FontWeight.w600,
@@ -446,10 +475,7 @@ class BuddyTheme {
         color: textSecondaryColor,
         fontSize: fontSizeSm,
       ),
-      errorStyle: const TextStyle(
-        color: errorColor,
-        fontSize: fontSizeXs,
-      ),
+      errorStyle: const TextStyle(color: errorColor, fontSize: fontSizeXs),
     );
   }
 
@@ -486,10 +512,7 @@ class BuddyTheme {
         color: Colors.white.withOpacity(0.7),
         fontSize: fontSizeSm,
       ),
-      errorStyle: const TextStyle(
-        color: errorColor,
-        fontSize: fontSizeXs,
-      ),
+      errorStyle: const TextStyle(color: errorColor, fontSize: fontSizeXs),
     );
   }
 
@@ -513,10 +536,7 @@ class BuddyTheme {
 
   // Build icon theme
   static IconThemeData _buildIconTheme() {
-    return const IconThemeData(
-      color: textPrimaryColor,
-      size: iconSizeMd,
-    );
+    return const IconThemeData(color: textPrimaryColor, size: iconSizeMd);
   }
 
   // Build dark icon theme
@@ -573,10 +593,7 @@ class BuddyTheme {
       labelColor: primaryColor,
       unselectedLabelColor: textSecondaryColor,
       indicatorColor: primaryColor,
-      labelStyle: TextStyle(
-        fontSize: fontSizeSm,
-        fontWeight: FontWeight.w600,
-      ),
+      labelStyle: TextStyle(fontSize: fontSizeSm, fontWeight: FontWeight.w600),
       unselectedLabelStyle: TextStyle(
         fontSize: fontSizeSm,
         fontWeight: FontWeight.w600,
@@ -613,40 +630,40 @@ class BuddyTheme {
 
   // Card decorations
   static BoxDecoration get cardDecoration => BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(borderRadiusMd),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      );
+    color: cardColor,
+    borderRadius: BorderRadius.circular(borderRadiusMd),
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withOpacity(0.05),
+        blurRadius: 10,
+        offset: const Offset(0, 2),
+      ),
+    ],
+  );
 
   static BoxDecoration get featuredCardDecoration => BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(borderRadiusMd),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      );
+    color: cardColor,
+    borderRadius: BorderRadius.circular(borderRadiusMd),
+    boxShadow: [
+      BoxShadow(
+        color: Colors.black.withOpacity(0.1),
+        blurRadius: 10,
+        offset: const Offset(0, 4),
+      ),
+    ],
+  );
 
   static BoxDecoration get fabShadowDecoration => BoxDecoration(
-        color: Colors.transparent,
-        shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: primaryColor.withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      );
+    color: Colors.transparent,
+    shape: BoxShape.circle,
+    boxShadow: [
+      BoxShadow(
+        color: primaryColor.withOpacity(0.3),
+        blurRadius: 12,
+        offset: const Offset(0, 4),
+      ),
+    ],
+  );
 
   // Custom search field decoration based on the images
   static InputDecoration searchInputDecoration({required String hintText}) {
@@ -711,9 +728,6 @@ class BuddyTheme {
 
   // Floating action button style based on both images
   static BoxDecoration get fabDecoration {
-    return const BoxDecoration(
-      shape: BoxShape.circle,
-      color: primaryColor,
-    );
+    return const BoxDecoration(shape: BoxShape.circle, color: primaryColor);
   }
 }

@@ -1,15 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'rotating_ad_banner.dart';
 
 /// Property Details Ad Card - Compact rectangular native ad
 /// Displays below lister's name on property details page
-/// Dimensions: Height 100-150dp, Full device width
-///
-/// Ad Refresh Policy (Google Compliant):
-/// - Loads ONE ad per page load
-/// - NO auto-rotation
-/// - Refreshes ONLY when app resumes from background
 class PropertyDetailsAdCard extends StatefulWidget {
   const PropertyDetailsAdCard({Key? key}) : super(key: key);
 
@@ -22,6 +17,7 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
   NativeAd? _nativeAd;
   bool _isAdLoaded = false;
   bool _hasLoadedOnce = false;
+  bool _hasFailedToLoad = false;
 
   @override
   void initState() {
@@ -39,7 +35,6 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Refresh ad only when app resumes from background (Google policy compliant)
     if (state == AppLifecycleState.resumed && _hasLoadedOnce) {
       debugPrint('PropertyDetailsAd: App resumed, refreshing ad');
       _refreshAd();
@@ -47,14 +42,10 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
   }
 
   void _loadAd() {
-    // Prevent multiple concurrent loads
-    if (_isAdLoaded || _nativeAd != null) {
-      debugPrint(
-        '⚠️ PropertyDetailsAd: Skipping load (already loaded or loading)',
-      );
-      return;
-    }
+    if (kIsWeb) return;
+    if (_isAdLoaded || _nativeAd != null) return;
 
+    _hasFailedToLoad = false;
     debugPrint('📢 PropertyDetailsAd: Loading native ad');
     debugPrint('📢 Ad Unit ID: ${AdConfig.propertyDetailsNativeAdUnitId}');
 
@@ -67,18 +58,18 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
             setState(() {
               _isAdLoaded = true;
               _hasLoadedOnce = true;
+              _hasFailedToLoad = false;
             });
           }
         },
         onAdFailedToLoad: (ad, error) {
           debugPrint('❌ PropertyDetailsAd: Failed to load - ${error.message}');
-          debugPrint('❌ Error code: ${error.code}');
-          debugPrint('❌ Error domain: ${error.domain}');
           ad.dispose();
           if (mounted) {
             setState(() {
               _isAdLoaded = false;
               _nativeAd = null;
+              _hasFailedToLoad = true;
             });
           }
         },
@@ -96,7 +87,7 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
         cornerRadius: 12.0,
         callToActionTextStyle: NativeTemplateTextStyle(
           textColor: Colors.white,
-          backgroundColor: const Color(0xFF6C63FF), // Primary color
+          backgroundColor: const Color(0xFF6C63FF),
           style: NativeTemplateFontStyle.bold,
           size: 14.0,
         ),
@@ -114,18 +105,18 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
     )..load();
   }
 
-  /// Refresh ad when app resumes (Google policy compliant)
+  /// Refresh ad when app resumes
   void _refreshAd() {
-    // Dispose current ad
+    if (kIsWeb) return;
     _nativeAd?.dispose();
     _nativeAd = null;
 
     if (mounted) {
       setState(() {
         _isAdLoaded = false;
+        _hasFailedToLoad = false;
       });
 
-      // Load new ad after brief delay
       Future.delayed(const Duration(milliseconds: 300), () {
         if (mounted) {
           _loadAd();
@@ -136,11 +127,14 @@ class _PropertyDetailsAdCardState extends State<PropertyDetailsAdCard>
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb || _hasFailedToLoad) {
+      return const SizedBox.shrink();
+    }
+
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
     if (!_isAdLoaded || _nativeAd == null) {
-      // Show minimal placeholder while loading
       return _buildPlaceholder(isDark);
     }
 

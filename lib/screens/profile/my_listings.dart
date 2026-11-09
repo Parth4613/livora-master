@@ -4,9 +4,15 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:buddy/screens/details/flatmate_details.dart';
 import 'package:buddy/widgets/action_sheet.dart';
+import 'package:buddy/widgets/list_hostel_form.dart';
+import 'package:buddy/widgets/list_room_form.dart';
+import 'package:buddy/widgets/list_service_form.dart';
+import 'package:buddy/widgets/room_request_form.dart';
 import 'package:buddy/services/optimized_data_service.dart';
 import 'package:buddy/services/optimized_image_service.dart';
 import 'package:buddy/services/performance_monitor_service.dart';
+import 'package:buddy/config/theme.dart';
+import 'package:buddy/widgets/common/plan_selection_card.dart';
 
 class MyListingsPage extends StatefulWidget {
   const MyListingsPage({super.key});
@@ -151,7 +157,7 @@ class _MyListingsPageState extends State<MyListingsPage>
                 )
                 : (data['imageUrl'] ?? '');
 
-        print('Debug - Raw Hostel Data: ${data.toString()}');
+        debugPrint('Debug - Raw Hostel Data: ${data.toString()}');
         all.add(data);
       }
       // Service
@@ -803,6 +809,16 @@ class _MyListingsPageState extends State<MyListingsPage>
                 },
               ),
               _buildOptionTile(
+                icon: Icons.refresh_rounded,
+                title: 'Relist',
+                iconColor: BuddyTheme.primaryColor,
+                textColor: Colors.white,
+                onTap: () {
+                  Navigator.pop(context);
+                  _showRelistConfirmation(listing);
+                },
+              ),
+              _buildOptionTile(
                 icon: Icons.delete_rounded,
                 title: 'Delete',
                 iconColor: Colors.red,
@@ -884,6 +900,50 @@ class _MyListingsPageState extends State<MyListingsPage>
     );
   }
 
+  void _showRelistConfirmation(Map<String, dynamic> listing) {
+    final bool isCurrentlyInactive = listing['visibility'] == false;
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF2A2A2A),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'Relist Listing',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            isCurrentlyInactive
+                ? 'Are you sure you want to relist "${listing['title'] ?? 'this listing'}"? It will become active and visible in searches.'
+                : 'Are you sure you want to relist "${listing['title'] ?? 'this listing'}"? It will refresh your listing date and extend its visibility.',
+            style: const TextStyle(color: Colors.grey),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                _relistListing(listing);
+              },
+              child: const Text(
+                'Relist',
+                style: TextStyle(
+                  color: BuddyTheme.primaryColor,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   void _showActionSheet(BuildContext context) async {
     final result = await showModalBottomSheet<int>(
       context: context,
@@ -896,16 +956,28 @@ class _MyListingsPageState extends State<MyListingsPage>
       // Handle the selected option from action sheet
       switch (result) {
         case 0: // Hostel/PG
-          Navigator.pushNamed(context, '/listHostel');
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ListHostelForm()),
+          );
           break;
         case 1: // Room
-          Navigator.pushNamed(context, '/listRoom');
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ListRoomForm()),
+          );
           break;
         case 2: // Service
-          Navigator.pushNamed(context, '/listService');
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ListServiceForm()),
+          );
           break;
-        case 3: // Flatmate
-          Navigator.pushNamed(context, '/listFlatmate');
+        case 3: // Flatmate / Room Request
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const RoomRequestForm()),
+          );
           break;
         default:
           break;
@@ -1029,6 +1101,80 @@ class _MyListingsPageState extends State<MyListingsPage>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Failed to delete listing: $e'),
+            backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _relistListing(Map<String, dynamic> listing) async {
+    try {
+      final id = listing['key'];
+      if (id == null) throw Exception('Listing ID is missing');
+
+      final now = DateTime.now();
+      Duration duration = const Duration(days: 30);
+      if (listing['selectedPlan'] != null &&
+          listing['selectedPlan'].toString().isNotEmpty) {
+        final planDur = getPlanDuration(listing['selectedPlan'].toString());
+        if (planDur.inDays > 0) {
+          duration = planDur;
+        }
+      }
+      final newExpiryDate = now.add(duration);
+
+      debugPrint(
+        'Attempting to relist listing: id=$id, newExpiry=$newExpiryDate',
+      );
+
+      await FirebaseFirestore.instance.collection('listings').doc(id).update({
+        'visibility': true,
+        'status': 'active',
+        'expiryDate': Timestamp.fromDate(newExpiryDate),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+        'expiredAt': FieldValue.delete(),
+      });
+
+      // Clear collection cache to ensure searches/feeds reflect the relisted property
+      _dataService.clearCollectionCache('rooms_');
+      _dataService.clearCollectionCache('hostels_');
+      _dataService.clearCollectionCache('services_');
+      _dataService.clearCollectionCache('flatmates_');
+
+      // Update local state
+      setState(() {
+        final index = _listings.indexWhere((item) => item['key'] == id);
+        if (index != -1) {
+          _listings[index]['visibility'] = true;
+          _listings[index]['status'] = 'active';
+          _listings[index]['expiryDate'] = Timestamp.fromDate(newExpiryDate);
+        }
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Listing relisted successfully'),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error relisting listing: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to relist listing: $e'),
             backgroundColor: Colors.red,
             behavior: SnackBarBehavior.floating,
             shape: RoundedRectangleBorder(

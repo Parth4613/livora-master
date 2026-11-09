@@ -11,15 +11,18 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerProviderStateMixin {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with SingleTickerProviderStateMixin {
   int _currentPage = 0;
   double _dragOffset = 0;
   late AnimationController _animationController;
   double _dragPercentage = 0;
-  
+
   // Track which animations have been viewed
-  final Set<int> _viewedAnimations = <int>{0}; // Start with first animation viewed
-  
+  final Set<int> _viewedAnimations = <int>{
+    0,
+  }; // Start with first animation viewed
+
   // Map to store animation controllers for each page
   final Map<int, AnimationController> _lottieControllers = {};
 
@@ -27,22 +30,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     OnboardingPage(
       animationPath: 'assets/animations/Room.json',
       title: 'Find Your Perfect Room!',
-      description: 'Discover comfortable and affordable rooms\nthat suit your needs and budget.',
+      description:
+          'Discover comfortable and affordable rooms\nthat suit your needs and budget.',
     ),
     OnboardingPage(
       animationPath: 'assets/animations/Flatmate.json',
       title: 'Connect with Flatmates!',
-      description: 'Find like-minded people to share your\nliving space and create memories together.',
+      description:
+          'Find like-minded people to share your\nliving space and create memories together.',
     ),
     OnboardingPage(
       animationPath: 'assets/animations/Hostel.json',
       title: 'Explore Hostels & PGs!',
-      description: 'Browse through hostels and\npaying guest(PGs) accommodations near you.',
+      description:
+          'Browse through hostels and\npaying guest(PGs) accommodations near you.',
     ),
     OnboardingPage(
       animationPath: 'assets/animations/Cafe.json',
       title: 'Discover Nearby Essentials!',
-      description: 'Find cafes, libraries, and all the\nessentials you need around your area.',
+      description:
+          'Find cafes, libraries, and all the\nessentials you need around your area.',
     ),
   ];
 
@@ -115,22 +122,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     setState(() {
       final delta = details.primaryDelta ?? 0;
       final screenWidth = MediaQuery.of(context).size.width;
-      
+
       // Prevent swiping left on the last page
       if (_currentPage == _pages.length - 1 && delta < 0) {
         return;
       }
-      
+
       // Prevent swiping right on the first page
       if (_currentPage == 0 && delta > 0) {
         return;
       }
-      
+
       _dragOffset += delta;
       // Calculate drag percentage for animation progress
       _dragPercentage = (_dragOffset / screenWidth).clamp(-1.0, 1.0);
       _animationController.value = _dragPercentage.abs();
-      
+
       // Mark animations as viewed when they become visible during drag
       if (_dragOffset < -50 && _currentPage < _pages.length - 1) {
         _markAnimationAsViewed(_currentPage + 1);
@@ -143,18 +150,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
 
   void _handleHorizontalDragEnd(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
-    
+
     // Check if drag/velocity is sufficient for page change
     if (_dragOffset.abs() > 50 || velocity.abs() > 500) {
       // Going to previous page (swipe right)
       if ((_dragOffset > 0 || velocity > 0) && _currentPage > 0) {
         _previousPage();
-      } 
-      // Going to next page (swipe left)
-      else if ((_dragOffset < 0 || velocity < 0) && _currentPage < _pages.length - 1) {
-        _nextPage();
       }
-      else {
+      // Going to next page (swipe left)
+      else if ((_dragOffset < 0 || velocity < 0) &&
+          _currentPage < _pages.length - 1) {
+        _nextPage();
+      } else {
         // Reset if at boundaries
         setState(() {
           _dragOffset = 0;
@@ -172,33 +179,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
     }
   }
 
-  Widget _buildLottieAnimation(int pageIndex, {double opacity = 1.0, Offset offset = Offset.zero}) {
+  Widget _buildLottieAnimation(
+    int pageIndex, {
+    double opacity = 1.0,
+    Offset offset = Offset.zero,
+  }) {
     final shouldAnimate = _viewedAnimations.contains(pageIndex);
-    
+
     return Transform.translate(
       offset: offset,
       child: Opacity(
         opacity: opacity,
         child: Center(
-          child: shouldAnimate
-              ? Lottie.asset(
-                  _pages[pageIndex].animationPath,
-                  width: 280,
-                  height: 280,
-                  fit: BoxFit.contain,
-                  repeat: true,
-                  animate: true,
-                )
-              : SizedBox(
-                  width: 280,
-                  height: 280,
-                  child: Center(
-                    child: CircularProgressIndicator(
-                      color: Colors.white.withOpacity(0.3),
-                      strokeWidth: 2,
+          child:
+              shouldAnimate
+                  ? Lottie.asset(
+                    _pages[pageIndex].animationPath,
+                    width: 280,
+                    height: 280,
+                    fit: BoxFit.contain,
+                    repeat: true,
+                    animate: true,
+                  )
+                  : SizedBox(
+                    width: 280,
+                    height: 280,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.white.withOpacity(0.3),
+                        strokeWidth: 2,
+                      ),
                     ),
                   ),
-                ),
         ),
       ),
     );
@@ -208,18 +220,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDarkMode = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor = isDarkMode ? const Color(0xFF121212) : const Color.fromRGBO(255, 255, 255, 1);
-    final cardColor = isDarkMode ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
+    final backgroundColor =
+        isDarkMode
+            ? const Color(0xFF121212)
+            : const Color.fromRGBO(255, 255, 255, 1);
+    final cardColor =
+        isDarkMode ? const Color(0xFF2C3E50) : const Color(0xFF4A90E2);
     final textColor = Colors.white;
-    final buttonBackgroundColor = isDarkMode ? Colors.white.withOpacity(0.1) : Colors.white;
+    final buttonBackgroundColor =
+        isDarkMode ? Colors.white.withOpacity(0.1) : Colors.white;
     final buttonTextColor = isDarkMode ? Colors.white : const Color(0xFF4A90E2);
-    final indicatorActiveColor = isDarkMode ? const Color(0xFF4A90E2) : Colors.white;
-    final indicatorInactiveColor = isDarkMode
-        ? const Color(0xFF4A90E2).withOpacity(0.4)
-        : Colors.white.withOpacity(0.4);
-    final skipButtonBackgroundColor = isDarkMode
-        ? Colors.grey[800]!.withOpacity(0.9)
-        : Colors.white.withOpacity(0.9);
+    final indicatorActiveColor =
+        isDarkMode ? const Color(0xFF4A90E2) : Colors.white;
+    final indicatorInactiveColor =
+        isDarkMode
+            ? const Color(0xFF4A90E2).withOpacity(0.4)
+            : Colors.white.withOpacity(0.4);
+    final skipButtonBackgroundColor =
+        isDarkMode
+            ? Colors.grey[800]!.withOpacity(0.9)
+            : Colors.white.withOpacity(0.9);
     final skipButtonTextColor = isDarkMode ? Colors.white70 : Colors.grey[700];
 
     return Scaffold(
@@ -248,17 +268,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                               Positioned.fill(
                                 child: _buildLottieAnimation(
                                   _currentPage,
-                                  opacity: (1 - _dragPercentage.abs()).clamp(0.0, 1.0),
+                                  opacity: (1 - _dragPercentage.abs()).clamp(
+                                    0.0,
+                                    1.0,
+                                  ),
                                   offset: Offset(_dragOffset, 0),
                                 ),
                               ),
                               // Next page animation (swipe left to go forward)
-                              if (_currentPage < _pages.length - 1 && _dragOffset < 0)
+                              if (_currentPage < _pages.length - 1 &&
+                                  _dragOffset < 0)
                                 Positioned.fill(
                                   child: _buildLottieAnimation(
                                     _currentPage + 1,
-                                    opacity: (_dragPercentage.abs()).clamp(0.0, 1.0),
-                                    offset: Offset(screenWidth + _dragOffset, 0),
+                                    opacity: (_dragPercentage.abs()).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
+                                    offset: Offset(
+                                      screenWidth + _dragOffset,
+                                      0,
+                                    ),
                                   ),
                                 ),
                               // Previous page animation (swipe right to go back)
@@ -266,8 +296,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                                 Positioned.fill(
                                   child: _buildLottieAnimation(
                                     _currentPage - 1,
-                                    opacity: (_dragPercentage.abs()).clamp(0.0, 1.0),
-                                    offset: Offset(-screenWidth + _dragOffset, 0),
+                                    opacity: (_dragPercentage.abs()).clamp(
+                                      0.0,
+                                      1.0,
+                                    ),
+                                    offset: Offset(
+                                      -screenWidth + _dragOffset,
+                                      0,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -275,10 +311,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                         ),
                       ),
                       // Empty space for the card
-                      const Expanded(
-                        flex: 5,
-                        child: SizedBox(),
-                      ),
+                      const Expanded(flex: 5, child: SizedBox()),
                     ],
                   ),
                 ),
@@ -290,7 +323,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
               right: 0,
               bottom: 0,
               child: Container(
-                height: MediaQuery.of(context).size.height * 0.42, // Approximately 5/12 of screen height
+                height:
+                    MediaQuery.of(context).size.height *
+                    0.42, // Approximately 5/12 of screen height
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: const BorderRadius.only(
@@ -312,9 +347,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
                             width: _currentPage == index ? 32 : 8,
                             height: 8,
                             decoration: BoxDecoration(
-                              color: _currentPage == index
-                                  ? indicatorActiveColor
-                                  : indicatorInactiveColor,
+                              color:
+                                  _currentPage == index
+                                      ? indicatorActiveColor
+                                      : indicatorInactiveColor,
                               borderRadius: BorderRadius.circular(4),
                             ),
                           ),
@@ -399,7 +435,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> with SingleTickerPr
               top: 12,
               right: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: skipButtonBackgroundColor,
                   borderRadius: BorderRadius.circular(15),

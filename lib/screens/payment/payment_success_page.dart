@@ -49,7 +49,9 @@ class PaymentSuccessPage extends StatelessWidget {
               Text(
                 message,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.8),
+                  color: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.color?.withOpacity(0.8),
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -70,10 +72,7 @@ class PaymentSuccessPage extends StatelessWidget {
                   ),
                   child: const Text(
                     'Continue',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),
@@ -84,4 +83,3 @@ class PaymentSuccessPage extends StatelessWidget {
     );
   }
 }
- 

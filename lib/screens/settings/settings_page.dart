@@ -55,11 +55,11 @@ class _SettingsPageState extends State<SettingsPage> {
           _twoFactorEnabled = data?['two_factor_enabled'] ?? false;
         });
       }
-      
+
       // Sync with NotificationSettingsService
       await _notificationService.setNotificationsEnabled(_notificationsEnabled);
     } catch (e) {
-      print('Error loading user settings: $e');
+      debugPrint('Error loading user settings: $e');
     }
   }
 
@@ -210,7 +210,7 @@ class _SettingsPageState extends State<SettingsPage> {
 
   Widget _buildNotificationSetting(bool isDark) {
     final firebaseApi = FirebaseApi.instance;
-    
+
     return Column(
       children: [
         ListTile(
@@ -427,8 +427,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       await user.reauthenticateWithCredential(credential);
 
                       // Update email
-                      await user.updateEmail(emailController.text);
-                      await user.sendEmailVerification();
+                      await user.verifyBeforeUpdateEmail(emailController.text);
 
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -826,10 +825,11 @@ class _SettingsPageState extends State<SettingsPage> {
                       // Delete user account
                       await user.delete();
 
+                      if (!context.mounted) return;
                       Navigator.pop(context);
                       Navigator.pushNamedAndRemoveUntil(
                         context,
-                        '/login',
+                        '/auth-options',
                         (route) => false,
                       );
 

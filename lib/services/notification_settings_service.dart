@@ -25,7 +25,7 @@ class NotificationSettingsService {
   /// Initialize the service
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    
+
     // Set first launch flag if not already set
     if (!_prefs.containsKey(_firstLaunchKey)) {
       await _prefs.setBool(_firstLaunchKey, false);
@@ -45,7 +45,8 @@ class NotificationSettingsService {
 
   /// Check if notifications are enabled
   bool areNotificationsEnabled() {
-    return _prefs.getBool(_notificationsEnabledKey) ?? true; // Default to enabled
+    return _prefs.getBool(_notificationsEnabledKey) ??
+        true; // Default to enabled
   }
 
   /// Set notification enabled status
@@ -73,7 +74,7 @@ class NotificationSettingsService {
     if (kIsWeb) {
       return AuthorizationStatus.notDetermined;
     }
-    
+
     final settings = await _firebaseMessaging.getNotificationSettings();
     return settings.authorizationStatus;
   }
@@ -88,7 +89,7 @@ class NotificationSettingsService {
     try {
       // Check current status first
       final currentStatus = await getNotificationAuthorizationStatus();
-      
+
       // If already authorized, return true
       if (currentStatus == AuthorizationStatus.authorized) {
         await setNotificationsEnabled(true);
@@ -102,16 +103,18 @@ class NotificationSettingsService {
       }
 
       // Request permission
-      final settings = await _firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-        provisional: false,
-      ).timeout(const Duration(seconds: 5));
+      final settings = await _firebaseMessaging
+          .requestPermission(
+            alert: true,
+            badge: true,
+            sound: true,
+            provisional: false,
+          )
+          .timeout(const Duration(seconds: 5));
 
       final isGranted =
           settings.authorizationStatus == AuthorizationStatus.authorized;
-      
+
       if (isGranted) {
         await setNotificationsEnabled(true);
       } else {
@@ -149,7 +152,7 @@ class NotificationSettingsService {
 
     try {
       await setNotificationsEnabled(true);
-      
+
       // Check if actually enabled
       final isEnabled = await isNotificationPermissionGrantedOnDevice();
       if (!isEnabled) {

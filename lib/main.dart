@@ -41,36 +41,38 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
   }
-  print('Handling a background message: ${message.messageId}');
-  print('Message data: ${message.data}');
+  debugPrint('Handling a background message: ${message.messageId}');
+  // Message data logged only in debug mode
 }
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Hide system navigation and status bars at app startup
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersive);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   try {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(
         options: DefaultFirebaseOptions.currentPlatform,
       );
-      print('Firebase initialized successfully');
+      debugPrint('Firebase initialized successfully');
     }
 
     // Initialize notification settings service
     final notificationService = NotificationSettingsService();
     await notificationService.init();
-    print('Notification settings service initialized');
+    debugPrint('Notification settings service initialized');
 
-    // Initialize AdMob SDK
-    await MobileAds.instance.initialize();
-    print('AdMob SDK initialized');
+    // Initialize AdMob SDK (skip on web)
+    if (!kIsWeb) {
+      await MobileAds.instance.initialize();
+      debugPrint('AdMob SDK initialized');
+    }
 
     // Initialize monetization resolver
     final monetizationResolver = MonetizationResolver();
     await monetizationResolver.initialize();
-    print('Monetization resolver initialized');
+    debugPrint('Monetization resolver initialized');
 
     // Set background message handler (skip on web)
     if (!kIsWeb) {
@@ -86,7 +88,7 @@ void main() async {
 
     // Membership service initialization removed to prevent continuous reloading
   } catch (e) {
-    print('Error initializing Firebase: $e');
+    debugPrint('Error initializing Firebase: $e');
     // Continue with app startup even if Firebase fails
   }
 
@@ -99,11 +101,11 @@ void _initializeNotificationsInBackground() {
     try {
       // Skip on web platform
       if (kIsWeb) {
-        print('Skipping notification initialization on web');
+        debugPrint('Skipping notification initialization on web');
         return;
       }
 
-      print('Starting background notification initialization...');
+      debugPrint('Starting background notification initialization...');
       final firebaseApi = FirebaseApi.instance;
       await firebaseApi.initNotifications();
 
@@ -123,28 +125,11 @@ void _initializeNotificationsInBackground() {
         );
       };
 
-      print('Background notification initialization completed');
+      debugPrint('Background notification initialization completed');
     } catch (e) {
-      print('Error in background notification initialization: $e');
+      debugPrint('Error in background notification initialization: $e');
       // Don't block app startup - notifications will be disabled
     }
-  });
-}
-
-Future<void> _setupFirebaseNotifications() async {
-  // Skip on web platform
-  if (kIsWeb) {
-    print('Skipping Firebase notifications setup on web');
-    return;
-  }
-
-  final firebaseApi = FirebaseApi.instance;
-  await firebaseApi.initNotifications();
-
-  // Handle background/terminated message tapping
-  FirebaseMessaging.onMessageOpenedApp.listen((message) {
-    // You can navigate user based on payload here
-    print('User tapped notification: ${message.data}');
   });
 }
 
@@ -157,7 +142,8 @@ class BuddyApp extends StatelessWidget {
       title: 'Buddy',
       theme: BuddyTheme.lightTheme,
       darkTheme: BuddyTheme.darkTheme,
-      themeMode: ThemeMode.dark, // Use system theme by default
+      themeMode:
+          ThemeMode.system, // Respect user's system-wide theme preference
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey, // Use global navigator key
       navigatorObservers: [routeObserver], // Add route observer
@@ -261,13 +247,9 @@ class _OnboardingScreenWrapperState extends State<OnboardingScreenWrapper> {
   @override
   Widget build(BuildContext context) {
     if (_showOnboarding) {
-      return OnboardingScreen(
-        onComplete: _onOnboardingComplete,
-      ); // Changed to OnboardingScreen
+      return OnboardingScreen(onComplete: _onOnboardingComplete);
     } else {
-      return const Scaffold(
-        body: Center(child: Text('No login or signup page implemented.')),
-      );
+      return const AuthOptionsPage();
     }
   }
 }

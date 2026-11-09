@@ -123,7 +123,72 @@ class OptimizedChatService {
       // Update local cache
       _updateMessageCache(chatRoomId, message);
     } catch (e) {
-      print('Error sending message: $e');
+      debugPrint('Error sending message: $e');
+      rethrow;
+    }
+  }
+
+  /// Send an image message
+  Future<void> sendImageMessage({
+    required String receiverId,
+    required String imageUrl,
+    String caption = '',
+  }) async {
+    try {
+      if (currentUserId == null) {
+        throw Exception('User not authenticated');
+      }
+
+      final message = ChatMessage(
+        id: DateTime.now().millisecondsSinceEpoch.toString(),
+        senderId: currentUserId!,
+        receiverId: receiverId,
+        content: caption.isNotEmpty ? caption : '📷 Photo',
+        timestamp: DateTime.now(),
+        imageUrl: imageUrl,
+        messageType: 'image',
+      );
+
+      final List<String> ids = [currentUserId!, receiverId];
+      ids.sort();
+      final String chatRoomId = ids.join('_');
+
+      final chatRoomRef = _database.child('chat_rooms').child(chatRoomId);
+      final metadataRef = chatRoomRef.child('metadata');
+      final metadataSnapshot = await metadataRef.get();
+
+      await chatRoomRef.update({
+        'participants': {currentUserId: true, receiverId: true},
+      });
+
+      if (metadataSnapshot.value == null) {
+        await metadataRef.set({
+          'participants': {currentUserId: true, receiverId: true},
+          'lastMessage': caption.isNotEmpty ? caption : '📷 Photo',
+          'lastMessageTime': message.timestamp.millisecondsSinceEpoch,
+          'lastSenderId': currentUserId,
+          'lastMessageId': '',
+        });
+      }
+
+      final partition = _getCurrentPartition();
+      final messageRef = chatRoomRef.child('messages').child(partition).push();
+      await messageRef.set(message.toMap());
+
+      await metadataRef.update({
+        'lastMessage': caption.isNotEmpty ? caption : '📷 Photo',
+        'lastMessageTime': message.timestamp.millisecondsSinceEpoch,
+        'lastSenderId': currentUserId,
+        'lastMessageId': messageRef.key,
+      });
+
+      if (!kIsWeb) {
+        await _triggerServerNotification(receiverId, '📷 Photo', chatRoomId);
+      }
+
+      _updateMessageCache(chatRoomId, message);
+    } catch (e) {
+      debugPrint('Error sending image message: $e');
       rethrow;
     }
   }
@@ -157,7 +222,7 @@ class OptimizedChatService {
           .orderByChild('timestamp')
           .onValue
           .handleError((error) {
-            print('Error getting messages: $error');
+            debugPrint('Error getting messages: $error');
             controller.addError(error);
           })
           .listen((event) {
@@ -177,7 +242,7 @@ class OptimizedChatService {
                   messageData['id'] = key.toString();
                   messages.add(ChatMessage.fromRealtimeDatabase(messageData));
                 } catch (e) {
-                  print('Error parsing message: $e');
+                  debugPrint('Error parsing message: $e');
                 }
               }
             });
@@ -197,7 +262,7 @@ class OptimizedChatService {
 
       return controller.stream;
     } catch (e) {
-      print('Error setting up messages stream: $e');
+      debugPrint('Error setting up messages stream: $e');
       return Stream.value([]);
     }
   }
@@ -220,7 +285,7 @@ class OptimizedChatService {
       // Stop if we go back too far (e.g. before 2024)
       if (int.parse(partitionToLoad.substring(0, 4)) < 2024) return;
 
-      print('Loading history for $chatRoomId from $partitionToLoad');
+      debugPrint('Loading history for $chatRoomId from $partitionToLoad');
 
       final snapshot =
           await _database
@@ -244,7 +309,7 @@ class OptimizedChatService {
               messageData['id'] = key.toString();
               history.add(ChatMessage.fromRealtimeDatabase(messageData));
             } catch (e) {
-              print('Error parsing history message: $e');
+              debugPrint('Error parsing history message: $e');
             }
           }
         });
@@ -280,7 +345,7 @@ class OptimizedChatService {
       // Update loading pointer
       _currentLoadingPartition[chatRoomId] = partitionToLoad;
     } catch (e) {
-      print('Error loading history: $e');
+      debugPrint('Error loading history: $e');
     }
   }
 
@@ -291,11 +356,11 @@ class OptimizedChatService {
     try {
       return _database
           .child('chat_rooms')
-          .orderByChild('metadata/lastMessageTime')
-          .limitToLast(limit)
+          .orderByChild('metadata/participants/$currentUserId')
+          .equalTo(true)
           .onValue
           .handleError((error) {
-            print('Error getting chat rooms: $error');
+            debugPrint('Error getting chat rooms: $error');
             return <Map<String, dynamic>>[];
           })
           .asyncMap((event) async {
@@ -304,9 +369,9 @@ class OptimizedChatService {
             final Map<dynamic, dynamic> chatRoomsMap =
                 event.snapshot.value as Map<dynamic, dynamic>;
 
-            final List<Map<String, dynamic>> chatRooms = [];
+            // First pass: collect all chat room metadata and other user IDs
+            final List<_ChatRoomEntry> entries = [];
 
-            // Process each chat room
             for (final entry in chatRoomsMap.entries) {
               final chatRoomId = entry.key;
               final chatRoomData = entry.value;
@@ -319,51 +384,46 @@ class OptimizedChatService {
                       metadata['participants'] as Map<dynamic, dynamic>?;
                   if (participants != null &&
                       participants[currentUserId] == true) {
-                    // This is a chat room for the current user
                     final otherUserId =
                         participants.keys
                             .where((id) => id != currentUserId)
                             .firstOrNull;
 
                     if (otherUserId != null) {
-                      // Fetch user data from Firestore
-                      String otherUsername = otherUserId.toString();
-                      String profileImageUrl = '';
-
-                      try {
-                        final userDoc =
-                            await _firestore
-                                .collection('users')
-                                .doc(otherUserId.toString())
-                                .get();
-
-                        if (userDoc.exists) {
-                          final userData = userDoc.data();
-                          otherUsername =
-                              userData?['username'] ?? otherUserId.toString();
-                          profileImageUrl = userData?['profileImageUrl'] ?? '';
-                        }
-                      } catch (e) {
-                        print('Error fetching user data for $otherUserId: $e');
-                        // Continue with UID as fallback
-                      }
-
-                      chatRooms.add({
-                        'id': chatRoomId.toString(),
-                        'chatRoomId': chatRoomId.toString(),
-                        'otherUserId': otherUserId.toString(),
-                        'otherUsername': otherUsername,
-                        'profileImageUrl': profileImageUrl,
-                        'lastMessage': metadata['lastMessage'] ?? '',
-                        'lastMessageTime': metadata['lastMessageTime'] ?? 0,
-                        'lastSenderId': metadata['lastSenderId'] ?? '',
-                        'unreadCount': _getUnreadCount(chatRoomId.toString()),
-                        'participants': participants,
-                      });
+                      entries.add(
+                        _ChatRoomEntry(
+                          chatRoomId: chatRoomId.toString(),
+                          otherUserId: otherUserId.toString(),
+                          metadata: metadata,
+                          participants: participants,
+                        ),
+                      );
                     }
                   }
                 }
               }
+            }
+
+            // PERFORMANCE FIX: Batch-fetch all user profiles at once instead of N+1
+            final otherUserIds = entries.map((e) => e.otherUserId).toList();
+            final userProfiles = await _batchFetchUserProfiles(otherUserIds);
+
+            // Second pass: build chat room list with fetched profiles
+            final List<Map<String, dynamic>> chatRooms = [];
+            for (final entry in entries) {
+              final profile = userProfiles[entry.otherUserId];
+              chatRooms.add({
+                'id': entry.chatRoomId,
+                'chatRoomId': entry.chatRoomId,
+                'otherUserId': entry.otherUserId,
+                'otherUsername': profile?['username'] ?? entry.otherUserId,
+                'profileImageUrl': profile?['profileImageUrl'] ?? '',
+                'lastMessage': entry.metadata['lastMessage'] ?? '',
+                'lastMessageTime': entry.metadata['lastMessageTime'] ?? 0,
+                'lastSenderId': entry.metadata['lastSenderId'] ?? '',
+                'unreadCount': _getUnreadCount(entry.chatRoomId),
+                'participants': entry.participants,
+              });
             }
 
             // Sort by last message time (newest first)
@@ -376,7 +436,7 @@ class OptimizedChatService {
             return chatRooms;
           });
     } catch (e) {
-      print('Error setting up chat rooms stream: $e');
+      debugPrint('Error setting up chat rooms stream: $e');
       return Stream.value([]);
     }
   }
@@ -414,7 +474,7 @@ class OptimizedChatService {
         }
       }
     } catch (e) {
-      print('Error marking messages as read: $e');
+      debugPrint('Error marking messages as read: $e');
     }
   }
 
@@ -461,7 +521,7 @@ class OptimizedChatService {
         'chatRoomId': chatRoomId,
       });
     } catch (e) {
-      print('Error triggering server notification: $e');
+      debugPrint('Error triggering server notification: $e');
     }
   }
 
@@ -523,5 +583,63 @@ class OptimizedChatService {
           .map((messages) => messages.length)
           .fold(0, (sum, length) => sum + length),
     };
+  }
+}
+
+/// Helper class for two-pass chat room processing
+class _ChatRoomEntry {
+  final String chatRoomId;
+  final String otherUserId;
+  final Map<dynamic, dynamic> metadata;
+  final Map<dynamic, dynamic> participants;
+
+  _ChatRoomEntry({
+    required this.chatRoomId,
+    required this.otherUserId,
+    required this.metadata,
+    required this.participants,
+  });
+}
+
+/// Extension on OptimizedChatService for batch user profile fetching
+extension _BatchFetch on OptimizedChatService {
+  /// Batch-fetch user profiles using Firestore whereIn (max 10 per batch)
+  Future<Map<String, Map<String, dynamic>?>> _batchFetchUserProfiles(
+    List<String> userIds,
+  ) async {
+    final Map<String, Map<String, dynamic>?> results = {};
+    if (userIds.isEmpty) return results;
+
+    // Deduplicate
+    final uniqueIds = userIds.toSet().toList();
+
+    try {
+      // Firestore allows max 10 items in 'whereIn' query
+      for (var i = 0; i < uniqueIds.length; i += 10) {
+        final batch = uniqueIds.sublist(
+          i,
+          i + 10 > uniqueIds.length ? uniqueIds.length : i + 10,
+        );
+
+        final snapshot =
+            await FirebaseFirestore.instance
+                .collection('users')
+                .where(FieldPath.documentId, whereIn: batch)
+                .get();
+
+        for (final doc in snapshot.docs) {
+          results[doc.id] = doc.data();
+        }
+      }
+
+      // Fill in nulls for users not found
+      for (final id in uniqueIds) {
+        results.putIfAbsent(id, () => null);
+      }
+    } catch (e) {
+      debugPrint('Error batch fetching user profiles: $e');
+    }
+
+    return results;
   }
 }

@@ -142,7 +142,7 @@ class PaymentService {
             dataService.clearCollectionCache('rooms_');
             dataService.clearCollectionCache('hostels_');
             dataService.clearCollectionCache('services_');
-            dataService.clearCollectionCache('roomRequests_');
+            dataService.clearCollectionCache('flatmates_');
 
             _onSuccess?.call(paymentId);
             return;
@@ -183,12 +183,13 @@ class PaymentService {
     showDialog(
       context: context,
       barrierDismissible: false,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
+        final theme = Theme.of(dialogContext);
         return Center(
           child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: theme.cardColor,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -196,7 +197,10 @@ class PaymentService {
               children: [
                 const CircularProgressIndicator(),
                 const SizedBox(height: 16),
-                Text(message, style: const TextStyle(color: Colors.black87)),
+                Text(
+                  message,
+                  style: TextStyle(color: theme.textTheme.bodyMedium?.color),
+                ),
               ],
             ),
           ),

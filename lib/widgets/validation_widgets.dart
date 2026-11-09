@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:buddy/config/theme.dart';
 
-enum ValidationState {
-  none,
-  success,
-  error,
-  warning,
-  info,
-}
+enum ValidationState { none, success, error, warning, info }
 
 class ValidationTextField extends StatefulWidget {
   final TextEditingController controller;
@@ -66,27 +60,22 @@ class _ValidationTextFieldState extends State<ValidationTextField>
     super.initState();
     _validationState = widget.initialValidationState;
     _validationMessage = widget.validationMessage;
-    
+
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
     );
-    
-    _scaleAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.elasticOut,
-    ));
-    
+
+    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
+    );
+
     _colorAnimation = ColorTween(
       begin: BuddyTheme.borderColor,
       end: _getValidationColor(_validationState),
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+    ).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
   }
 
   @override
@@ -168,11 +157,7 @@ class _ValidationTextFieldState extends State<ValidationTextField>
       builder: (context, child) {
         return Transform.scale(
           scale: _scaleAnimation.value,
-          child: Icon(
-            iconData,
-            color: _getValidationColor(state),
-            size: 20,
-          ),
+          child: Icon(iconData, color: _getValidationColor(state), size: 20),
         );
       },
     );
@@ -184,7 +169,7 @@ class _ValidationTextFieldState extends State<ValidationTextField>
         _validationState = state;
         _validationMessage = message;
       });
-      
+
       _animationController.forward().then((_) {
         _animationController.reverse();
       });
@@ -223,7 +208,7 @@ class _ValidationTextFieldState extends State<ValidationTextField>
             onTap: widget.onTap,
             onChanged: (value) {
               widget.onChanged?.call(value);
-              
+
               if (widget.autoValidate) {
                 final error = _validateField(value);
                 if (error != null) {
@@ -243,7 +228,8 @@ class _ValidationTextFieldState extends State<ValidationTextField>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (widget.suffixIcon != null) widget.suffixIcon!,
-                  if (widget.showValidationIcon) _getValidationIcon(_validationState),
+                  if (widget.showValidationIcon)
+                    _getValidationIcon(_validationState),
                 ],
               ),
               border: InputBorder.none,
@@ -255,7 +241,8 @@ class _ValidationTextFieldState extends State<ValidationTextField>
             ),
           ),
         ),
-        if (_validationMessage != null && _validationState != ValidationState.none)
+        if (_validationMessage != null &&
+            _validationState != ValidationState.none)
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             margin: const EdgeInsets.only(top: BuddyTheme.spacingXs),
@@ -270,8 +257,8 @@ class _ValidationTextFieldState extends State<ValidationTextField>
             child: Row(
               children: [
                 Icon(
-                  _getValidationIcon(_validationState).key == null 
-                      ? Icons.info 
+                  _getValidationIcon(_validationState).key == null
+                      ? Icons.info
                       : Icons.error,
                   size: 16,
                   color: _getValidationTextColor(_validationState),
@@ -341,19 +328,15 @@ class _ValidationDropdownState<T> extends State<ValidationDropdown<T>>
     super.initState();
     _validationState = widget.initialValidationState;
     _validationMessage = widget.validationMessage;
-    
+
     _animationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
     );
-    
-    _scaleAnimation = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.elasticOut,
-    ));
+
+    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
+    );
   }
 
   @override
@@ -435,11 +418,7 @@ class _ValidationDropdownState<T> extends State<ValidationDropdown<T>>
       builder: (context, child) {
         return Transform.scale(
           scale: _scaleAnimation.value,
-          child: Icon(
-            iconData,
-            color: _getValidationColor(state),
-            size: 20,
-          ),
+          child: Icon(iconData, color: _getValidationColor(state), size: 20),
         );
       },
     );
@@ -451,7 +430,7 @@ class _ValidationDropdownState<T> extends State<ValidationDropdown<T>>
         _validationState = state;
         _validationMessage = message;
       });
-      
+
       _animationController.forward().then((_) {
         _animationController.reverse();
       });
@@ -475,15 +454,16 @@ class _ValidationDropdownState<T> extends State<ValidationDropdown<T>>
           ),
           child: DropdownButtonFormField<T>(
             initialValue: widget.value,
-            items: widget.items.map((T item) {
-              return DropdownMenuItem<T>(
-                value: item,
-                child: Text(widget.itemToString(item)),
-              );
-            }).toList(),
+            items:
+                widget.items.map((T item) {
+                  return DropdownMenuItem<T>(
+                    value: item,
+                    child: Text(widget.itemToString(item)),
+                  );
+                }).toList(),
             onChanged: (T? value) {
               widget.onChanged?.call(value);
-              
+
               if (widget.validator != null) {
                 final error = widget.validator!(value);
                 if (error != null) {
@@ -509,7 +489,8 @@ class _ValidationDropdownState<T> extends State<ValidationDropdown<T>>
             ),
           ),
         ),
-        if (_validationMessage != null && _validationState != ValidationState.none)
+        if (_validationMessage != null &&
+            _validationState != ValidationState.none)
           AnimatedContainer(
             duration: const Duration(milliseconds: 300),
             margin: const EdgeInsets.only(top: BuddyTheme.spacingXs),
@@ -524,8 +505,8 @@ class _ValidationDropdownState<T> extends State<ValidationDropdown<T>>
             child: Row(
               children: [
                 Icon(
-                  _getValidationIcon(_validationState).key == null 
-                      ? Icons.info 
+                  _getValidationIcon(_validationState).key == null
+                      ? Icons.info
                       : Icons.error,
                   size: 16,
                   color: _getValidationTextColor(_validationState),
@@ -560,30 +541,15 @@ class ValidationSnackBar {
   }
 
   static void showError(BuildContext context, String message) {
-    _showSnackBar(
-      context,
-      message,
-      ValidationState.error,
-      Icons.error,
-    );
+    _showSnackBar(context, message, ValidationState.error, Icons.error);
   }
 
   static void showWarning(BuildContext context, String message) {
-    _showSnackBar(
-      context,
-      message,
-      ValidationState.warning,
-      Icons.warning,
-    );
+    _showSnackBar(context, message, ValidationState.warning, Icons.warning);
   }
 
   static void showInfo(BuildContext context, String message) {
-    _showSnackBar(
-      context,
-      message,
-      ValidationState.info,
-      Icons.info,
-    );
+    _showSnackBar(context, message, ValidationState.info, Icons.info);
   }
 
   static void _showSnackBar(
@@ -628,19 +594,12 @@ class ValidationSnackBar {
       SnackBar(
         content: Row(
           children: [
-            Icon(
-              icon,
-              color: iconColor,
-              size: 20,
-            ),
+            Icon(icon, color: iconColor, size: 20),
             const SizedBox(width: BuddyTheme.spacingSm),
             Expanded(
               child: Text(
                 message,
-                style: TextStyle(
-                  color: textColor,
-                  fontWeight: FontWeight.w500,
-                ),
+                style: TextStyle(color: textColor, fontWeight: FontWeight.w500),
               ),
             ),
           ],
@@ -689,10 +648,11 @@ class ValidationProgressIndicator extends StatelessWidget {
         Row(
           children: List.generate(totalSteps, (index) {
             final isActive = index <= currentStep;
-            final validationState = index < stepValidationStates.length 
-                ? stepValidationStates[index] 
-                : ValidationState.none;
-            
+            final validationState =
+                index < stepValidationStates.length
+                    ? stepValidationStates[index]
+                    : ValidationState.none;
+
             Color stepColor;
             if (isActive) {
               stepColor = activeColor ?? _getValidationColor(validationState);
@@ -786,10 +746,11 @@ class ValidationStepIndicator extends StatelessWidget {
         Row(
           children: List.generate(totalSteps, (index) {
             final isActive = index <= currentStep;
-            final validationState = index < stepValidationStates.length 
-                ? stepValidationStates[index] 
-                : ValidationState.none;
-            
+            final validationState =
+                index < stepValidationStates.length
+                    ? stepValidationStates[index]
+                    : ValidationState.none;
+
             Color stepColor;
             if (isActive) {
               stepColor = activeColor ?? _getValidationColor(validationState);
@@ -812,7 +773,7 @@ class ValidationStepIndicator extends StatelessWidget {
           }),
         ),
         const SizedBox(height: BuddyTheme.spacingSm),
-        
+
         // Step information
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -835,7 +796,7 @@ class ValidationStepIndicator extends StatelessWidget {
             ),
           ],
         ),
-        
+
         // Step titles (optional)
         if (showStepTitles && stepTitles.isNotEmpty) ...[
           const SizedBox(height: BuddyTheme.spacingMd),
@@ -844,29 +805,44 @@ class ValidationStepIndicator extends StatelessWidget {
             runSpacing: BuddyTheme.spacingXs,
             children: List.generate(totalSteps, (index) {
               final isActive = index <= currentStep;
-              final validationState = index < stepValidationStates.length 
-                  ? stepValidationStates[index] 
-                  : ValidationState.none;
-              final title = index < stepTitles.length ? stepTitles[index] : 'Step ${index + 1}';
-              
+              final validationState =
+                  index < stepValidationStates.length
+                      ? stepValidationStates[index]
+                      : ValidationState.none;
+              final title =
+                  index < stepTitles.length
+                      ? stepTitles[index]
+                      : 'Step ${index + 1}';
+
               return Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: BuddyTheme.spacingSm,
                   vertical: BuddyTheme.spacingXs,
                 ),
                 decoration: BoxDecoration(
-                  color: isActive ? _getValidationBgColor(validationState) : Colors.transparent,
+                  color:
+                      isActive
+                          ? _getValidationBgColor(validationState)
+                          : Colors.transparent,
                   border: Border.all(
-                    color: isActive ? _getValidationColor(validationState) : BuddyTheme.borderColor,
+                    color:
+                        isActive
+                            ? _getValidationColor(validationState)
+                            : BuddyTheme.borderColor,
                     width: isActive ? 2.0 : 1.0,
                   ),
-                  borderRadius: BorderRadius.circular(BuddyTheme.borderRadiusSm),
+                  borderRadius: BorderRadius.circular(
+                    BuddyTheme.borderRadiusSm,
+                  ),
                 ),
                 child: Text(
                   title,
                   style: TextStyle(
                     fontSize: BuddyTheme.fontSizeXs,
-                    color: isActive ? _getValidationTextColor(validationState) : BuddyTheme.textSecondaryColor,
+                    color:
+                        isActive
+                            ? _getValidationTextColor(validationState)
+                            : BuddyTheme.textSecondaryColor,
                     fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
@@ -992,7 +968,8 @@ class ValidationFieldGroup extends StatelessWidget {
               ),
             ],
           ),
-          if (validationMessage != null && validationState != ValidationState.none) ...[
+          if (validationMessage != null &&
+              validationState != ValidationState.none) ...[
             const SizedBox(height: BuddyTheme.spacingSm),
             Container(
               padding: const EdgeInsets.all(BuddyTheme.spacingSm),
@@ -1076,4 +1053,4 @@ class ValidationFieldGroup extends StatelessWidget {
         return Icons.article;
     }
   }
-} 
+}

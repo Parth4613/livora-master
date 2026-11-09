@@ -39,6 +39,17 @@ This project uses MapTiler's geocoding API for location autocomplete functionali
 - Session tokens are automatically generated and managed
 - Reduces API costs by grouping related requests
 
+### Web Vector Maps (MapLibre GL JS)
+- **Engine**: MapLibre GL JS (WebGL vector tile rendering)
+- **Provider**: MapTiler Streets v2 style (`https://api.maptiler.com/maps/streets-v2/style.json?key=...`)
+- **Web Bridge**: `web/maplibre_bridge.js` integrates pins, popups, radius circles, and interactive location picking
+- **Android**: Continues using native Google Maps SDK via `google_maps_flutter`
+- **Fallback**: If no MapTiler API key is provided, falls back cleanly to OpenStreetMap raster tiles
+- **Run/Build**:
+  ```bash
+  flutter run -d chrome --dart-define=MAPTILER_API_KEY=your_key_here
+  ```
+
 ## Implementation Details
 
 ### Files Modified

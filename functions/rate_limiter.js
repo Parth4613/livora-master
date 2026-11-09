@@ -26,50 +26,56 @@ async function checkRateLimit(userId, action) {
         }
 
         const userLimitRef = db.collection("rate_limits").doc(userId);
-        const doc = await userLimitRef.get();
 
-        const now = new Date();
-        const resetWindow = new Date(now.getTime() + config.windowHours * 60 * 60 * 1000);
+        // Use transaction to prevent race conditions where concurrent requests
+        // could both read the same count and both pass the limit check
+        const result = await db.runTransaction(async (transaction) => {
+            const doc = await transaction.get(userLimitRef);
 
-        let data = doc.exists ? doc.data() : {};
-        let actionData = data[action];
+            const now = new Date();
+            const resetWindow = new Date(now.getTime() + config.windowHours * 60 * 60 * 1000);
 
-        // Initialize or reset if window expired
-        if (!actionData || new Date(actionData.resetAt.toDate()) < now) {
-            actionData = {
-                count: 0,
-                resetAt: resetWindow,
-                limit: config.limit,
-            };
-        }
+            let data = doc.exists ? doc.data() : {};
+            let actionData = data[action];
 
-        // Check if limit exceeded
-        if (actionData.count >= config.limit) {
+            // Initialize or reset if window expired
+            if (!actionData || !actionData.resetAt || new Date(actionData.resetAt.toDate()) < now) {
+                actionData = {
+                    count: 0,
+                    resetAt: admin.firestore.Timestamp.fromDate(resetWindow),
+                    limit: config.limit,
+                };
+            }
+
+            // Check if limit exceeded
+            if (actionData.count >= config.limit) {
+                return {
+                    allowed: false,
+                    remaining: 0,
+                    resetAt: actionData.resetAt.toDate().toISOString(),
+                    limit: config.limit,
+                };
+            }
+
+            // Increment count atomically within the transaction
+            actionData.count += 1;
+            data[action] = actionData;
+
+            transaction.set(userLimitRef, data, { merge: true });
+
             return {
-                allowed: false,
-                remaining: 0,
-                resetAt: actionData.resetAt.toDate(),
+                allowed: true,
+                remaining: config.limit - actionData.count,
+                resetAt: actionData.resetAt.toDate().toISOString(),
                 limit: config.limit,
             };
-        }
+        });
 
-        // Increment count
-        actionData.count += 1;
-        data[action] = actionData;
-
-        // Save to Firestore
-        await userLimitRef.set(data, { merge: true });
-
-        return {
-            allowed: true,
-            remaining: config.limit - actionData.count,
-            resetAt: actionData.resetAt.toDate(),
-            limit: config.limit,
-        };
+        return result;
     } catch (error) {
         logger.error(`Rate limit check failed for ${userId}:`, error);
         // Fail open - allow request if rate limit check fails
-        return { allowed: true, remaining: -1, resetAt: new Date(), limit: -1 };
+        return { allowed: true, remaining: -1, resetAt: new Date().toISOString(), limit: -1 };
     }
 }
 
@@ -93,7 +99,7 @@ async function getRateLimitStatus(userId, action) {
             return {
                 count: 0,
                 remaining: config.limit,
-                resetAt: new Date(Date.now() + config.windowHours * 60 * 60 * 1000),
+                resetAt: new Date(Date.now() + config.windowHours * 60 * 60 * 1000).toISOString(),
                 limit: config.limit,
             };
         }
@@ -107,7 +113,7 @@ async function getRateLimitStatus(userId, action) {
             return {
                 count: 0,
                 remaining: config.limit,
-                resetAt: new Date(Date.now() + config.windowHours * 60 * 60 * 1000),
+                resetAt: new Date(Date.now() + config.windowHours * 60 * 60 * 1000).toISOString(),
                 limit: config.limit,
             };
         }
@@ -115,12 +121,12 @@ async function getRateLimitStatus(userId, action) {
         return {
             count: actionData.count,
             remaining: Math.max(0, config.limit - actionData.count),
-            resetAt: resetAt,
+            resetAt: resetAt.toISOString(),
             limit: config.limit,
         };
     } catch (error) {
         logger.error(`Get rate limit status failed for ${userId}:`, error);
-        return { count: 0, remaining: -1, resetAt: new Date(), limit: -1 };
+        return { count: 0, remaining: -1, resetAt: new Date().toISOString(), limit: -1 };
     }
 }
 

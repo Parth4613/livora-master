@@ -58,7 +58,7 @@ class _PremiumPlanPromptSheetState extends State<PremiumPlanPromptSheet> {
       }
     } catch (e) {
       // Keep default prices if fetch fails
-      print('Error fetching premium prices: $e');
+      debugPrint('Error fetching premium prices: $e');
     } finally {
       setState(() {
         pricesLoading = false;

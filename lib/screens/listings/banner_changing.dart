@@ -40,15 +40,15 @@ class _BannerManagementPageState extends State<BannerManagementPage>
 
   Future<void> _loadBanners() async {
     try {
-      final bannersSnap = await FirebaseFirestore.instance
-          .collection('promo_banners')
-          .orderBy('title')
-          .get();
+      final bannersSnap =
+          await FirebaseFirestore.instance
+              .collection('promo_banners')
+              .orderBy('title')
+              .get();
       if (mounted) {
         setState(() {
-          _banners = bannersSnap.docs
-              .map((d) => {...d.data(), 'id': d.id})
-              .toList();
+          _banners =
+              bannersSnap.docs.map((d) => {...d.data(), 'id': d.id}).toList();
           _loading = false;
         });
       }
@@ -103,13 +103,11 @@ class _BannerManagementPageState extends State<BannerManagementPage>
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => BannerFormPage(
-          title: 'Edit Banner',
-          banner: banner,
-        ),
+        builder:
+            (context) => BannerFormPage(title: 'Edit Banner', banner: banner),
       ),
     );
-    
+
     if (result == true) {
       _showSuccessSnackBar('Banner updated successfully');
       _loadBanners();
@@ -120,12 +118,10 @@ class _BannerManagementPageState extends State<BannerManagementPage>
     final result = await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const BannerFormPage(
-          title: 'Create New Banner',
-        ),
+        builder: (context) => const BannerFormPage(title: 'Create New Banner'),
       ),
     );
-    
+
     if (result == true) {
       _showSuccessSnackBar('Banner created successfully');
       _loadBanners();
@@ -135,76 +131,82 @@ class _BannerManagementPageState extends State<BannerManagementPage>
   Future<void> _deleteBanner(int index) async {
     final banner = _banners[index];
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: isDark ? Colors.grey[900] : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.red.shade50,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(Icons.warning_amber_rounded, 
-                color: Colors.red.shade600, size: 24),
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: isDark ? Colors.grey[900] : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-            const SizedBox(width: 12),
-            Text(
-              'Delete Banner',
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
-              ),
+            title: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    Icons.warning_amber_rounded,
+                    color: Colors.red.shade600,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Delete Banner',
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Are you sure you want to delete "${banner['title']}"?',
-              style: TextStyle(
-                fontSize: 16,
-                color: isDark ? Colors.white70 : Colors.black87,
-              ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Are you sure you want to delete "${banner['title']}"?',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: isDark ? Colors.white70 : Colors.black87,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'This action cannot be undone.',
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : Colors.grey.shade600,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              'This action cannot be undone.',
-              style: TextStyle(
-                color: isDark ? Colors.white54 : Colors.grey.shade600,
-                fontSize: 14,
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(
+                  'Cancel',
+                  style: TextStyle(
+                    color: isDark ? Colors.white70 : Colors.grey.shade700,
+                  ),
+                ),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(
-              'Cancel',
-              style: TextStyle(
-                color: isDark ? Colors.white70 : Colors.grey.shade700,
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.red.shade600,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: const Text('Delete'),
               ),
-            ),
+            ],
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red.shade600,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
     );
 
     if (confirmed == true) {
@@ -213,15 +215,15 @@ class _BannerManagementPageState extends State<BannerManagementPage>
             .collection('promo_banners')
             .doc(banner['id'])
             .delete();
-        
+
         if (banner['image'] != null && banner['image'].toString().isNotEmpty) {
           try {
             await FirebaseStorageService.deleteImage(banner['image']);
           } catch (e) {
-            print('Error deleting image: $e');
+            debugPrint('Error deleting image: $e');
           }
         }
-        
+
         _showSuccessSnackBar('Banner deleted successfully');
         _loadBanners();
       } catch (e) {
@@ -233,7 +235,7 @@ class _BannerManagementPageState extends State<BannerManagementPage>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return Scaffold(
       backgroundColor: isDark ? Colors.black : Colors.grey.shade50,
       appBar: AppBar(
@@ -257,10 +259,14 @@ class _BannerManagementPageState extends State<BannerManagementPage>
               icon: const Icon(Icons.add_rounded, size: 20),
               label: const Text('Add Banner'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? Colors.blue.shade700 : Colors.blue.shade600,
+                backgroundColor:
+                    isDark ? Colors.blue.shade700 : Colors.blue.shade600,
                 foregroundColor: Colors.white,
                 elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -276,28 +282,32 @@ class _BannerManagementPageState extends State<BannerManagementPage>
         ).animate(_slideAnimation),
         child: FadeTransition(
           opacity: _slideAnimation,
-          child: _loading
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation(
-                          isDark ? Colors.blue.shade400 : Colors.blue.shade600,
+          child:
+              _loading
+                  ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircularProgressIndicator(
+                          valueColor: AlwaysStoppedAnimation(
+                            isDark
+                                ? Colors.blue.shade400
+                                : Colors.blue.shade600,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Loading banners...',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: isDark ? Colors.white54 : Colors.grey.shade600,
+                        const SizedBox(height: 16),
+                        Text(
+                          'Loading banners...',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color:
+                                isDark ? Colors.white54 : Colors.grey.shade600,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                )
-              : _banners.isEmpty
+                      ],
+                    ),
+                  )
+                  : _banners.isEmpty
                   ? _buildEmptyState(isDark)
                   : _buildBannersList(isDark),
         ),
@@ -316,9 +326,10 @@ class _BannerManagementPageState extends State<BannerManagementPage>
               width: 120,
               height: 120,
               decoration: BoxDecoration(
-                color: isDark 
-                    ? Colors.blue.shade900.withOpacity(0.3)
-                    : Colors.blue.shade50,
+                color:
+                    isDark
+                        ? Colors.blue.shade900.withOpacity(0.3)
+                        : Colors.blue.shade50,
                 borderRadius: BorderRadius.circular(60),
               ),
               child: Icon(
@@ -352,7 +363,8 @@ class _BannerManagementPageState extends State<BannerManagementPage>
               icon: const Icon(Icons.add_rounded),
               label: const Text('Create First Banner'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? Colors.blue.shade700 : Colors.blue.shade600,
+                backgroundColor:
+                    isDark ? Colors.blue.shade700 : Colors.blue.shade600,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 32,
@@ -382,9 +394,10 @@ class _BannerManagementPageState extends State<BannerManagementPage>
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
-                color: isDark 
-                    ? Colors.black.withOpacity(0.3)
-                    : Colors.black.withOpacity(0.05),
+                color:
+                    isDark
+                        ? Colors.black.withOpacity(0.3)
+                        : Colors.black.withOpacity(0.05),
                 blurRadius: 10,
                 offset: const Offset(0, 2),
               ),
@@ -395,9 +408,10 @@ class _BannerManagementPageState extends State<BannerManagementPage>
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: isDark 
-                      ? Colors.blue.shade900.withOpacity(0.3)
-                      : Colors.blue.shade50,
+                  color:
+                      isDark
+                          ? Colors.blue.shade900.withOpacity(0.3)
+                          : Colors.blue.shade50,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
@@ -432,15 +446,19 @@ class _BannerManagementPageState extends State<BannerManagementPage>
             ],
           ),
         ),
-        
+
         // Banners Grid
         Expanded(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: GridView.builder(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: MediaQuery.of(context).size.width > 1200 ? 3 : 
-                               MediaQuery.of(context).size.width > 800 ? 2 : 1,
+                crossAxisCount:
+                    MediaQuery.of(context).size.width > 1200
+                        ? 3
+                        : MediaQuery.of(context).size.width > 800
+                        ? 2
+                        : 1,
                 crossAxisSpacing: 16,
                 mainAxisSpacing: 16,
                 childAspectRatio: 1.2,
@@ -464,9 +482,10 @@ class _BannerManagementPageState extends State<BannerManagementPage>
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: isDark 
-                ? Colors.black.withOpacity(0.3)
-                : Colors.black.withOpacity(0.08),
+            color:
+                isDark
+                    ? Colors.black.withOpacity(0.3)
+                    : Colors.black.withOpacity(0.08),
             blurRadius: 20,
             offset: const Offset(0, 4),
           ),
@@ -486,33 +505,38 @@ class _BannerManagementPageState extends State<BannerManagementPage>
               ),
               color: isDark ? Colors.grey[800] : Colors.grey.shade100,
             ),
-            child: banner['image'] != null && banner['image'].toString().isNotEmpty
-                ? ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(20),
-                      topRight: Radius.circular(20),
-                    ),
-                    child: Image.network(
-                      banner['image'],
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: 120,
-                      errorBuilder: (c, o, e) => Center(
-                        child: Icon(
-                          Icons.broken_image_outlined,
-                          color: isDark ? Colors.white38 : Colors.grey.shade400,
-                          size: 48,
-                        ),
+            child:
+                banner['image'] != null && banner['image'].toString().isNotEmpty
+                    ? ClipRRect(
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(20),
+                        topRight: Radius.circular(20),
+                      ),
+                      child: Image.network(
+                        banner['image'],
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: 120,
+                        errorBuilder:
+                            (c, o, e) => Center(
+                              child: Icon(
+                                Icons.broken_image_outlined,
+                                color:
+                                    isDark
+                                        ? Colors.white38
+                                        : Colors.grey.shade400,
+                                size: 48,
+                              ),
+                            ),
+                      ),
+                    )
+                    : Center(
+                      child: Icon(
+                        Icons.image_outlined,
+                        color: isDark ? Colors.white38 : Colors.grey.shade400,
+                        size: 48,
                       ),
                     ),
-                  )
-                : Center(
-                    child: Icon(
-                      Icons.image_outlined,
-                      color: isDark ? Colors.white38 : Colors.grey.shade400,
-                      size: 48,
-                    ),
-                  ),
           ),
           // Content Section
           Padding(
@@ -551,8 +575,16 @@ class _BannerManagementPageState extends State<BannerManagementPage>
                           icon: const Icon(Icons.edit_outlined, size: 16),
                           label: const Text('Edit'),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: isDark ? Colors.blue.shade300 : Colors.blue.shade600,
-                            side: BorderSide(color: isDark ? Colors.blue.shade700 : Colors.blue.shade200),
+                            foregroundColor:
+                                isDark
+                                    ? Colors.blue.shade300
+                                    : Colors.blue.shade600,
+                            side: BorderSide(
+                              color:
+                                  isDark
+                                      ? Colors.blue.shade700
+                                      : Colors.blue.shade200,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
                             ),
@@ -565,7 +597,10 @@ class _BannerManagementPageState extends State<BannerManagementPage>
                         onPressed: () => _deleteBanner(index),
                         icon: const Icon(Icons.delete_outline, size: 18),
                         style: IconButton.styleFrom(
-                          backgroundColor: isDark ? Colors.red.shade900.withOpacity(0.3) : Colors.red.shade50,
+                          backgroundColor:
+                              isDark
+                                  ? Colors.red.shade900.withOpacity(0.3)
+                                  : Colors.red.shade50,
                           foregroundColor: Colors.red.shade600,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
@@ -590,11 +625,7 @@ class BannerFormPage extends StatefulWidget {
   final String title;
   final Map<String, dynamic>? banner;
 
-  const BannerFormPage({
-    super.key,
-    required this.title,
-    this.banner,
-  });
+  const BannerFormPage({super.key, required this.title, this.banner});
 
   @override
   State<BannerFormPage> createState() => _BannerFormPageState();
@@ -633,7 +664,9 @@ class _BannerFormPageState extends State<BannerFormPage> {
       setState(() => _isUploading = true);
       try {
         _newImageFile = File(picked.path);
-        final uploadedUrl = await FirebaseStorageService.uploadImage(_newImageFile!.path);
+        final uploadedUrl = await FirebaseStorageService.uploadImage(
+          _newImageFile!.path,
+        );
         setState(() {
           _imageUrl = uploadedUrl;
           _isUploading = false;
@@ -673,12 +706,12 @@ class _BannerFormPageState extends State<BannerFormPage> {
             .collection('promo_banners')
             .doc(widget.banner!['id'])
             .update({
-          'title': _titleController.text.trim(),
-          'subtitle': _subtitleController.text.trim(),
-          'icon': _selectedIcon,
-          'image': _imageUrl,
-          'updated_at': FieldValue.serverTimestamp(),
-        });
+              'title': _titleController.text.trim(),
+              'subtitle': _subtitleController.text.trim(),
+              'icon': _selectedIcon,
+              'image': _imageUrl,
+              'updated_at': FieldValue.serverTimestamp(),
+            });
       } else {
         // Create new banner
         await FirebaseFirestore.instance.collection('promo_banners').add({
@@ -690,7 +723,7 @@ class _BannerFormPageState extends State<BannerFormPage> {
           'updated_at': FieldValue.serverTimestamp(),
         });
       }
-      
+
       Navigator.pop(context, true);
     } catch (e) {
       _showErrorSnackBar('Failed to save banner: $e');
@@ -702,7 +735,7 @@ class _BannerFormPageState extends State<BannerFormPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
     return Scaffold(
       backgroundColor: isDark ? Colors.black : Colors.grey.shade50,
       appBar: AppBar(
@@ -723,7 +756,8 @@ class _BannerFormPageState extends State<BannerFormPage> {
             child: ElevatedButton(
               onPressed: _isSaving || _isUploading ? null : _saveBanner,
               style: ElevatedButton.styleFrom(
-                backgroundColor: isDark ? Colors.blue.shade700 : Colors.blue.shade600,
+                backgroundColor:
+                    isDark ? Colors.blue.shade700 : Colors.blue.shade600,
                 foregroundColor: Colors.white,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -731,16 +765,17 @@ class _BannerFormPageState extends State<BannerFormPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: _isSaving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation(Colors.white),
-                      ),
-                    )
-                  : Text(widget.banner != null ? 'Update' : 'Create'),
+              child:
+                  _isSaving
+                      ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation(Colors.white),
+                        ),
+                      )
+                      : Text(widget.banner != null ? 'Update' : 'Create'),
             ),
           ),
         ],
@@ -755,9 +790,7 @@ class _BannerFormPageState extends State<BannerFormPage> {
               title: 'Banner Title',
               child: TextFormField(
                 controller: _titleController,
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
                 decoration: _buildInputDecoration(
                   hint: 'Enter banner title',
                   icon: Icons.title,
@@ -766,18 +799,16 @@ class _BannerFormPageState extends State<BannerFormPage> {
               ),
               isDark: isDark,
             ),
-            
+
             const SizedBox(height: 24),
-            
+
             // Subtitle Field
             _buildFormSection(
               title: 'Banner Subtitle',
               child: TextFormField(
                 controller: _subtitleController,
                 maxLines: 3,
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
+                style: TextStyle(color: isDark ? Colors.white : Colors.black87),
                 decoration: _buildInputDecoration(
                   hint: 'Enter banner subtitle or description',
                   icon: Icons.subtitles,
@@ -786,18 +817,18 @@ class _BannerFormPageState extends State<BannerFormPage> {
               ),
               isDark: isDark,
             ),
-            
+
             const SizedBox(height: 24),
-            
+
             // Icon Selection
             _buildFormSection(
               title: 'Select Icon',
               child: _buildIconSelector(isDark),
               isDark: isDark,
             ),
-            
+
             const SizedBox(height: 24),
-            
+
             // Image Section
             _buildFormSection(
               title: 'Banner Image',
@@ -811,9 +842,9 @@ class _BannerFormPageState extends State<BannerFormPage> {
   }
 
   Widget _buildFormSection({
-    required String title, 
-    required Widget child, 
-    required bool isDark
+    required String title,
+    required Widget child,
+    required bool isDark,
   }) {
     return Container(
       padding: const EdgeInsets.all(20),
@@ -822,9 +853,10 @@ class _BannerFormPageState extends State<BannerFormPage> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: isDark 
-                ? Colors.black.withOpacity(0.3)
-                : Colors.black.withOpacity(0.05),
+            color:
+                isDark
+                    ? Colors.black.withOpacity(0.3)
+                    : Colors.black.withOpacity(0.05),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -859,7 +891,7 @@ class _BannerFormPageState extends State<BannerFormPage> {
         color: isDark ? Colors.white38 : Colors.grey.shade600,
       ),
       prefixIcon: Icon(
-        icon, 
+        icon,
         color: isDark ? Colors.blue.shade300 : Colors.blue.shade600,
       ),
       border: OutlineInputBorder(
@@ -877,7 +909,7 @@ class _BannerFormPageState extends State<BannerFormPage> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
         borderSide: BorderSide(
-          color: isDark ? Colors.blue.shade400 : Colors.blue.shade600, 
+          color: isDark ? Colors.blue.shade400 : Colors.blue.shade600,
           width: 2,
         ),
       ),
@@ -901,34 +933,47 @@ class _BannerFormPageState extends State<BannerFormPage> {
     return Wrap(
       spacing: 12,
       runSpacing: 12,
-      children: icons.map((iconData) {
-        final isSelected = _selectedIcon == iconData['name'];
-        return GestureDetector(
-          onTap: () => setState(() => _selectedIcon = iconData['name'] as String),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isSelected 
-                  ? (isDark ? Colors.blue.shade700 : Colors.blue.shade600)
-                  : (isDark ? Colors.grey[850] : Colors.grey.shade50),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isSelected 
-                    ? (isDark ? Colors.blue.shade500 : Colors.blue.shade600)
-                    : (isDark ? Colors.grey.shade600 : Colors.grey.shade300),
-                width: 2,
+      children:
+          icons.map((iconData) {
+            final isSelected = _selectedIcon == iconData['name'];
+            return GestureDetector(
+              onTap:
+                  () => setState(
+                    () => _selectedIcon = iconData['name'] as String,
+                  ),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color:
+                      isSelected
+                          ? (isDark
+                              ? Colors.blue.shade700
+                              : Colors.blue.shade600)
+                          : (isDark ? Colors.grey[850] : Colors.grey.shade50),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color:
+                        isSelected
+                            ? (isDark
+                                ? Colors.blue.shade500
+                                : Colors.blue.shade600)
+                            : (isDark
+                                ? Colors.grey.shade600
+                                : Colors.grey.shade300),
+                    width: 2,
+                  ),
+                ),
+                child: Icon(
+                  iconData['icon'] as IconData,
+                  color:
+                      isSelected
+                          ? Colors.white
+                          : (isDark ? Colors.white54 : Colors.grey.shade600),
+                  size: 28,
+                ),
               ),
-            ),
-            child: Icon(
-              iconData['icon'] as IconData,
-              color: isSelected 
-                  ? Colors.white 
-                  : (isDark ? Colors.white54 : Colors.grey.shade600),
-              size: 28,
-            ),
-          ),
-        );
-      }).toList(),
+            );
+          }).toList(),
     );
   }
 
@@ -942,83 +987,90 @@ class _BannerFormPageState extends State<BannerFormPage> {
           color: isDark ? Colors.grey[850] : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? Colors.grey.shade600 : Colors.grey.shade300, 
+            color: isDark ? Colors.grey.shade600 : Colors.grey.shade300,
             width: 2,
           ),
         ),
-        child: _isUploading
-            ? Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation(
-                        isDark ? Colors.blue.shade400 : Colors.blue.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Uploading image...', 
-                      style: TextStyle(
-                        color: isDark ? Colors.white54 : Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            : _imageUrl.isNotEmpty
-                ? ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: Image.network(
-                      _imageUrl,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (c, o, e) => Center(
-                        child: Icon(
-                          Icons.broken_image, 
-                          size: 48, 
-                          color: isDark ? Colors.white38 : Colors.grey.shade400,
-                        ),
-                      ),
-                    ),
-                  )
-                : Column(
+        child:
+            _isUploading
+                ? Center(
+                  child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isDark 
-                              ? Colors.blue.shade900.withOpacity(0.3)
-                              : Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.cloud_upload_outlined,
-                          size: 48,
-                          color: isDark ? Colors.blue.shade300 : Colors.blue.shade600,
+                      CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation(
+                          isDark ? Colors.blue.shade400 : Colors.blue.shade600,
                         ),
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Tap to select image',
+                        'Uploading image...',
                         style: TextStyle(
-                          color: isDark ? Colors.white70 : Colors.grey.shade600,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Recommended size: 800x400px',
-                        style: TextStyle(
-                          color: isDark ? Colors.white54 : Colors.grey.shade500,
-                          fontSize: 12,
+                          color: isDark ? Colors.white54 : Colors.grey.shade600,
                         ),
                       ),
                     ],
                   ),
+                )
+                : _imageUrl.isNotEmpty
+                ? ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Image.network(
+                    _imageUrl,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder:
+                        (c, o, e) => Center(
+                          child: Icon(
+                            Icons.broken_image,
+                            size: 48,
+                            color:
+                                isDark ? Colors.white38 : Colors.grey.shade400,
+                          ),
+                        ),
+                  ),
+                )
+                : Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color:
+                            isDark
+                                ? Colors.blue.shade900.withOpacity(0.3)
+                                : Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.cloud_upload_outlined,
+                        size: 48,
+                        color:
+                            isDark
+                                ? Colors.blue.shade300
+                                : Colors.blue.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Tap to select image',
+                      style: TextStyle(
+                        color: isDark ? Colors.white70 : Colors.grey.shade600,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Recommended size: 800x400px',
+                      style: TextStyle(
+                        color: isDark ? Colors.white54 : Colors.grey.shade500,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
       ),
     );
   }

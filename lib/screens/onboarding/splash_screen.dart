@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 class SplashScreen extends StatefulWidget {
   final VoidCallback? onBannersLoaded;
-  
+
   const SplashScreen({super.key, this.onBannersLoaded});
 
   @override
@@ -27,26 +27,20 @@ class _SplashScreenState extends State<SplashScreen>
       duration: const Duration(seconds: 2),
       vsync: this,
     );
-    
+
     _textController = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     );
-    
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _textController,
-      curve: Curves.easeInOut,
-    ));
-    
+
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _textController, curve: Curves.easeInOut),
+    );
+
     // Start animations
     _loadingController.repeat();
     _textController.forward();
   }
-
-  
 
   @override
   void dispose() {
@@ -65,7 +59,7 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    
+
     return Scaffold(
       backgroundColor: const Color(0xFF000000), // Pure black background
       body: Center(
@@ -89,7 +83,8 @@ class AlternativeSplashScreen extends StatefulWidget {
   const AlternativeSplashScreen({super.key});
 
   @override
-  State<AlternativeSplashScreen> createState() => _AlternativeSplashScreenState();
+  State<AlternativeSplashScreen> createState() =>
+      _AlternativeSplashScreenState();
 }
 
 class _AlternativeSplashScreenState extends State<AlternativeSplashScreen>
@@ -101,28 +96,24 @@ class _AlternativeSplashScreenState extends State<AlternativeSplashScreen>
   @override
   void initState() {
     super.initState();
-    
+
     _controller = AnimationController(
       duration: const Duration(seconds: 3),
       vsync: this,
     );
-    
+
     _scaleAnimation = Tween<double>(
       begin: 0.8,
       end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: Curves.elasticOut,
-    ));
-    
-    _opacityAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.5, curve: Curves.easeIn),
-    ));
-    
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.elasticOut));
+
+    _opacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.5, curve: Curves.easeIn),
+      ),
+    );
+
     _controller.forward();
   }
 
@@ -140,10 +131,7 @@ class _AlternativeSplashScreenState extends State<AlternativeSplashScreen>
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF667eea),
-              Color(0xFF764ba2),
-            ],
+            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
           ),
         ),
         child: Center(
@@ -167,9 +155,9 @@ class _AlternativeSplashScreenState extends State<AlternativeSplashScreen>
                   );
                 },
               ),
-              
+
               const SizedBox(height: 50),
-              
+
               // Animated loading text
               FadeTransition(
                 opacity: _opacityAnimation,
@@ -184,7 +172,7 @@ class _AlternativeSplashScreenState extends State<AlternativeSplashScreen>
                       ),
                     ),
                     const SizedBox(height: 20),
-                    
+
                     // Pulse loading dots
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -193,7 +181,10 @@ class _AlternativeSplashScreenState extends State<AlternativeSplashScreen>
                           animation: _controller,
                           builder: (context, child) {
                             final delay = index * 0.2;
-                            final value = (_controller.value - delay).clamp(0.0, 1.0);
+                            final value = (_controller.value - delay).clamp(
+                              0.0,
+                              1.0,
+                            );
                             return Container(
                               margin: const EdgeInsets.symmetric(horizontal: 4),
                               width: 12,

@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
 import '../models/free_listing_config.dart';
 
 /// Free Listing Service - Handles free trial listing creation
@@ -72,7 +73,7 @@ class FreeListingService {
 
       return docRef.id;
     } catch (e) {
-      print('Error creating free listing: $e');
+      debugPrint('Error creating free listing: $e');
       return null;
     }
   }
@@ -102,7 +103,7 @@ class FreeListingService {
 
       return true;
     } catch (e) {
-      print('Error upgrading listing: $e');
+      debugPrint('Error upgrading listing: $e');
       return false;
     }
   }
@@ -123,7 +124,7 @@ class FreeListingService {
         return data;
       }).toList();
     } catch (e) {
-      print('Error getting free listings: $e');
+      debugPrint('Error getting free listings: $e');
       return [];
     }
   }

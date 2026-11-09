@@ -314,14 +314,36 @@ class _PaymentStatusScreenState extends State<PaymentStatusScreen> {
         const SizedBox(height: 12),
         TextButton(
           onPressed: () {
-            // TODO: Navigate to support/contact screen
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Please email support@livora.com with your Order ID',
-                ),
-                duration: Duration(seconds: 4),
-              ),
+            showDialog(
+              context: context,
+              builder:
+                  (context) => AlertDialog(
+                    title: const Text('Contact Support'),
+                    content: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'If you encountered an issue with your payment, please contact our support team:',
+                        ),
+                        const SizedBox(height: 12),
+                        SelectableText(
+                          'Email: support@livora.com\nOrder ID: ${widget.razorpayOrderId}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Our team usually responds within 24 hours.',
+                        ),
+                      ],
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
             );
           },
           child: const Text('Contact Support'),

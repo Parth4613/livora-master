@@ -43,3 +43,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Security: Never commit secrets or API keys
+**/razorpay_keys_backup*
+**/secrets/
+*.keystore
+*.jks
+key.properties
+local.properties
+.env
+.env.*

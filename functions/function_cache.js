@@ -117,11 +117,9 @@ class FunctionCache {
 }
 
 // Export singleton instance
+// Note: Cache cleanup happens lazily in get() via TTL checks.
+// No setInterval needed — it would keep Cloud Function containers alive unnecessarily.
 const functionCache = new FunctionCache();
 
-// Periodic cleanup of expired entries (every 5 minutes)
-setInterval(() => {
-    functionCache.clearExpired();
-}, 5 * 60 * 1000);
-
 module.exports = functionCache;
+

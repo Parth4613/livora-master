@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:buddy/config/theme.dart';
-import 'package:buddy/screens/chat/chat_screen.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:buddy/services/user_repository.dart';
-import 'package:buddy/widgets/premium_plan_prompt_sheet.dart';
 import 'package:buddy/widgets/report_dialog.dart';
+import 'package:buddy/widgets/common/listing_bottom_action_bar.dart';
+import 'package:buddy/utils/date_helper.dart';
 
 class FlatmateDetailsPage extends StatefulWidget {
   final Map<String, dynamic> flatmateData;
@@ -19,31 +16,8 @@ class FlatmateDetailsPage extends StatefulWidget {
 }
 
 class _FlatmateDetailsPageState extends State<FlatmateDetailsPage> {
-  String _formatDate(dynamic dateValue) {
-    if (dateValue == null) return 'Flexible';
-    try {
-      if (dateValue is Timestamp) {
-        final dt = dateValue.toDate();
-        return '${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.year}';
-      } else if (dateValue is DateTime) {
-        return '${dateValue.day.toString().padLeft(2, '0')}-${dateValue.month.toString().padLeft(2, '0')}-${dateValue.year}';
-      } else if (dateValue is String && dateValue.isNotEmpty) {
-        final dt = DateTime.tryParse(dateValue);
-        if (dt != null) {
-          return '${dt.day.toString().padLeft(2, '0')}-${dt.month.toString().padLeft(2, '0')}-${dt.year}';
-        }
-        // fallback: try to format as DD-MM-YYYY if string is already in that format
-        final parts = dateValue.split('T')[0].split('-');
-        if (parts.length == 3) {
-          return '${parts[2]}-${parts[1]}-${parts[0]}'; // DD-MM-YYYY
-        }
-        return dateValue;
-      }
-      return dateValue.toString();
-    } catch (e) {
-      return dateValue.toString();
-    }
-  }
+  String _formatDate(dynamic dateValue) =>
+      DateHelper.formatDate(dateValue, fallback: 'Flexible');
 
   @override
   Widget build(BuildContext context) {
@@ -131,14 +105,16 @@ class _FlatmateDetailsPageState extends State<FlatmateDetailsPage> {
 
     // Debug logging for image URL
     final String? imageUrl = widget.flatmateData['profilePhotoUrl'] as String?;
-    print('Flatmate Details photo URL: $imageUrl');
-    print('Flatmate Details data: ${widget.flatmateData.toString()}');
+    debugPrint('Flatmate Details photo URL: $imageUrl');
+    debugPrint('Flatmate Details data: ${widget.flatmateData.toString()}');
 
     // Validate and fix the image URL
     final String? validatedImageUrl =
         imageUrl != null && imageUrl.isNotEmpty ? imageUrl : null;
     if (validatedImageUrl != imageUrl) {
-      print('Flatmate Details Image URL validated/fixed: $validatedImageUrl');
+      debugPrint(
+        'Flatmate Details Image URL validated/fixed: $validatedImageUrl',
+      );
     }
 
     return Container(
@@ -178,7 +154,7 @@ class _FlatmateDetailsPageState extends State<FlatmateDetailsPage> {
 
                   final isAccessible = snapshot.data ?? false;
                   if (!isAccessible) {
-                    print(
+                    debugPrint(
                       'Flatmate details image not accessible, showing placeholder',
                     );
                     return CircleAvatar(
@@ -222,10 +198,10 @@ class _FlatmateDetailsPageState extends State<FlatmateDetailsPage> {
                             ),
                           ),
                       errorWidget: (context, url, error) {
-                        print(
+                        debugPrint(
                           'Flatmate Details CachedNetworkImage error for URL: $url',
                         );
-                        print('Error: $error');
+                        debugPrint('Error: $error');
                         return Container(
                           width: 80,
                           height: 80,
@@ -623,95 +599,14 @@ class _FlatmateDetailsPageState extends State<FlatmateDetailsPage> {
   }
 
   Widget _buildBottomActions() {
-    return Container(
-      padding: const EdgeInsets.all(BuddyTheme.spacingMd),
-      child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () async {
-                  if (!await UserRepository.hasActivePlan()) {
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      isScrollControlled: true,
-                      builder: (ctx) => PremiumPlanPromptSheet(),
-                    );
-                    return;
-                  }
-                  final phone =
-                      widget.flatmateData['phone'] ??
-                      widget.flatmateData['contact'] ??
-                      '';
-                  if (phone == null || phone.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No phone number available.'),
-                      ),
-                    );
-                    return;
-                  }
-                  final Uri phoneUri = Uri(scheme: 'tel', path: phone);
-                  await launchUrl(phoneUri);
-                },
-                icon: const Icon(Icons.phone),
-                label: const Text('Call'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BuddyTheme.primaryColor,
-                ),
-              ),
-            ),
-            const SizedBox(width: BuddyTheme.spacingMd),
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () async {
-                  if (!await UserRepository.hasActivePlan()) {
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      isScrollControlled: true,
-                      builder: (ctx) => PremiumPlanPromptSheet(),
-                    );
-                    return;
-                  }
-                  final otherUserId = widget.flatmateData['userId'];
-                  final otherUserName = widget.flatmateData['name'] ?? 'User';
-                  final currentUserId = FirebaseAuth.instance.currentUser?.uid;
-                  if (otherUserId == null || otherUserId.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('No user ID found for this user.'),
-                      ),
-                    );
-                    return;
-                  }
-                  if (currentUserId == otherUserId) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('You cannot chat with yourself.'),
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (context) => ChatScreen(
-                            otherUserId: otherUserId,
-                            otherUserName: otherUserName,
-                          ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.chat),
-                label: const Text('Message'),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final phone =
+        widget.flatmateData['phone'] ?? widget.flatmateData['contact'] ?? '';
+    final otherUserId = widget.flatmateData['userId'] ?? '';
+    final otherUserName = widget.flatmateData['name'] ?? 'User';
+    return ListingBottomActionBar(
+      phone: phone,
+      otherUserId: otherUserId,
+      otherUserName: otherUserName,
     );
   }
 }

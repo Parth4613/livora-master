@@ -1,5 +1,25 @@
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+/// Helper to safely parse dates from Firebase function responses (String ISO, Timestamp map, num, DateTime)
+DateTime _parseDateTime(dynamic val) {
+  if (val == null) return DateTime.now();
+  if (val is DateTime) return val;
+  if (val is String) return DateTime.tryParse(val) ?? DateTime.now();
+  if (val is int) return DateTime.fromMillisecondsSinceEpoch(val);
+  if (val is double) return DateTime.fromMillisecondsSinceEpoch(val.toInt());
+  if (val is Map) {
+    final seconds = val['_seconds'] ?? val['seconds'];
+    if (seconds is int) {
+      return DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    }
+    if (seconds is num) {
+      return DateTime.fromMillisecondsSinceEpoch((seconds * 1000).toInt());
+    }
+  }
+  return DateTime.now();
+}
 
 /// Service to check and enforce rate limits
 class RateLimitService {
@@ -22,9 +42,10 @@ class RateLimitService {
         'action': action,
       });
 
-      return RateLimitResult.fromMap(result.data as Map<String, dynamic>);
+      final data = Map<String, dynamic>.from(result.data as Map);
+      return RateLimitResult.fromMap(data);
     } catch (e) {
-      print('Rate limit check failed: $e');
+      debugPrint('Rate limit check failed: $e');
       // Fail open - allow action if check fails
       return RateLimitResult(
         allowed: true,
@@ -47,9 +68,10 @@ class RateLimitService {
         'action': action,
       });
 
-      return RateLimitStatus.fromMap(result.data as Map<String, dynamic>);
+      final data = Map<String, dynamic>.from(result.data as Map);
+      return RateLimitStatus.fromMap(data);
     } catch (e) {
-      print('Get rate limit status failed: $e');
+      debugPrint('Get rate limit status failed: $e');
       return RateLimitStatus(
         count: 0,
         remaining: -1,
@@ -108,10 +130,10 @@ class RateLimitResult {
 
   factory RateLimitResult.fromMap(Map<String, dynamic> map) {
     return RateLimitResult(
-      allowed: map['allowed'] as bool,
-      remaining: map['remaining'] as int,
-      resetAt: DateTime.parse(map['resetAt'] as String),
-      limit: map['limit'] as int,
+      allowed: map['allowed'] == true,
+      remaining: (map['remaining'] as num?)?.toInt() ?? -1,
+      resetAt: _parseDateTime(map['resetAt']),
+      limit: (map['limit'] as num?)?.toInt() ?? -1,
     );
   }
 }
@@ -132,10 +154,10 @@ class RateLimitStatus {
 
   factory RateLimitStatus.fromMap(Map<String, dynamic> map) {
     return RateLimitStatus(
-      count: map['count'] as int,
-      remaining: map['remaining'] as int,
-      resetAt: DateTime.parse(map['resetAt'] as String),
-      limit: map['limit'] as int,
+      count: (map['count'] as num?)?.toInt() ?? 0,
+      remaining: (map['remaining'] as num?)?.toInt() ?? -1,
+      resetAt: _parseDateTime(map['resetAt']),
+      limit: (map['limit'] as num?)?.toInt() ?? -1,
     );
   }
 

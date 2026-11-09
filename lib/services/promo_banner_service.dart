@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 
@@ -117,7 +118,7 @@ class PromoBannerService {
           .map((doc) => PromoBanner.fromFirestore(doc.id, doc.data()))
           .toList();
     } catch (e) {
-      print('Error fetching promo banners: $e');
+      debugPrint('Error fetching promo banners: $e');
       return [];
     }
   }
@@ -150,7 +151,7 @@ class PromoBannerService {
         return decoded.map((item) => PromoBanner.fromJson(item)).toList();
       }
     } catch (e) {
-      print('Error loading banners from cache: $e');
+      debugPrint('Error loading banners from cache: $e');
     }
     return null;
   }
@@ -163,7 +164,7 @@ class PromoBannerService {
       await prefs.setString(_cacheKey, encoded);
       await prefs.setInt(_cacheTimeKey, DateTime.now().millisecondsSinceEpoch);
     } catch (e) {
-      print('Error saving banners to cache: $e');
+      debugPrint('Error saving banners to cache: $e');
     }
   }
 

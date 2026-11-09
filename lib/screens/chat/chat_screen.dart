@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:buddy/services/optimized_chat_service.dart';
 import 'package:buddy/models/chat_message.dart';
 import 'package:buddy/api/firebase_api.dart';
+import 'package:buddy/services/firebase_storage_service.dart';
+import 'package:buddy/services/membership_service.dart';
+import 'package:buddy/widgets/premium_plan_prompt_sheet.dart';
+import 'package:buddy/widgets/common/verification_badge.dart';
 
 class ChatScreen extends StatefulWidget {
   final String otherUserId;
@@ -24,7 +31,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final ScrollController _scrollController = ScrollController();
   final FirebaseApi _firebaseApi = FirebaseApi.instance;
   bool _isLoading = false;
+  bool _isUploadingImage = false;
   String? _currentChatRoomId;
+  int _sentMessageCount = 0;
 
   @override
   void initState() {
@@ -46,7 +55,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _messageController.dispose();
     _messageController.dispose();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
@@ -96,7 +104,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       // Mark messages as read when entering chat
       _markMessagesAsRead();
     } catch (e) {
-      print('Error setting up chat room: $e');
+      debugPrint('Error setting up chat room: $e');
     }
   }
 
@@ -106,12 +114,32 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         await _chatService.markMessagesAsRead(_currentChatRoomId!);
       }
     } catch (e) {
-      print('Error marking messages as read: $e');
+      debugPrint('Error marking messages as read: $e');
     }
+  }
+
+  Future<bool> _checkCanSendMessage() async {
+    _sentMessageCount++;
+    if (_sentMessageCount > 10) {
+      final isPro = await MembershipService().hasPrecisionPro();
+      if (!isPro && mounted) {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (_) => const PremiumPlanPromptSheet(),
+        );
+        return false;
+      }
+    }
+    return true;
   }
 
   void _sendMessage() async {
     if (_messageController.text.trim().isEmpty) return;
+
+    final canSend = await _checkCanSendMessage();
+    if (!canSend) return;
 
     setState(() => _isLoading = true);
 
@@ -127,19 +155,233 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         await _chatService.markMessagesAsRead(_currentChatRoomId!);
       }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Error sending message: $e'),
-          backgroundColor: const Color(0xFFE53E3E),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error sending message: $e'),
+            backgroundColor: const Color(0xFFE53E3E),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-        ),
-      );
+        );
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
+  }
+
+  Future<void> _pickAndSendImage(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1280,
+      );
+      if (picked == null) return;
+
+      final canSend = await _checkCanSendMessage();
+      if (!canSend) return;
+
+      setState(() => _isUploadingImage = true);
+
+      final url = await FirebaseStorageService.uploadImage(
+        kIsWeb ? picked : picked.path,
+        folder: 'chat_images',
+      );
+
+      await _chatService.sendImageMessage(
+        receiverId: widget.otherUserId,
+        imageUrl: url,
+      );
+
+      if (_currentChatRoomId != null) {
+        await _chatService.markMessagesAsRead(_currentChatRoomId!);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to send image: $e'),
+            backgroundColor: const Color(0xFFE53E3E),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingImage = false);
+      }
+    }
+  }
+
+  void _showImageSourcePicker() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF23262F) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder:
+          (ctx) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Send Image',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF1F2937),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _pickAndSendImage(ImageSource.camera);
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF3B82F6,
+                                  ).withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  color: Color(0xFF3B82F6),
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Camera',
+                                style: TextStyle(
+                                  color:
+                                      isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF374151),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          _pickAndSendImage(ImageSource.gallery);
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 56,
+                                height: 56,
+                                decoration: BoxDecoration(
+                                  color: const Color(
+                                    0xFF10B981,
+                                  ).withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: const Icon(
+                                  Icons.photo_library_rounded,
+                                  color: Color(0xFF10B981),
+                                  size: 28,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Gallery',
+                                style: TextStyle(
+                                  color:
+                                      isDark
+                                          ? Colors.white70
+                                          : const Color(0xFF374151),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  void _showFullScreenImage(String imageUrl) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder:
+          (ctx) => Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: EdgeInsets.zero,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                InteractiveViewer(
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.contain,
+                    placeholder:
+                        (context, url) => const Center(
+                          child: CircularProgressIndicator(color: Colors.white),
+                        ),
+                    errorWidget:
+                        (context, url, error) => const Icon(
+                          Icons.error,
+                          color: Colors.white,
+                          size: 48,
+                        ),
+                  ),
+                ),
+                Positioned(
+                  top: 40,
+                  right: 16,
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                  ),
+                ),
+              ],
+            ),
+          ),
+    );
   }
 
   @override
@@ -183,16 +425,26 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    widget.otherUserName,
-                    style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF1F2937),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.otherUserName,
+                          style: TextStyle(
+                            color:
+                                isDark ? Colors.white : const Color(0xFF1F2937),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      VerificationBadge(userId: widget.otherUserId, size: 16),
+                    ],
                   ),
                   Text(
-                    'Property Agent',
+                    'Direct Chat',
                     style: TextStyle(
                       color: isDark ? Colors.white60 : const Color(0xFF6B7280),
                       fontSize: 12,
@@ -226,6 +478,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             onPressed: () async {
               try {
                 await _firebaseApi.showTestNotification();
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('Test notification sent!'),
@@ -233,6 +486,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   ),
                 );
               } catch (e) {
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('Error: $e'),
@@ -519,33 +773,119 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                                         ? CrossAxisAlignment.end
                                         : CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    message.content,
-                                    style: TextStyle(
-                                      color:
-                                          isMe
-                                              ? Colors.white
-                                              : (isDark
-                                                  ? Colors.white
-                                                  : const Color(0xFF374151)),
-                                      fontSize: 15,
-                                      height: 1.4,
-                                      fontWeight: FontWeight.w400,
+                                  if (message.isImage &&
+                                      message.imageUrl != null) ...[
+                                    GestureDetector(
+                                      onTap:
+                                          () => _showFullScreenImage(
+                                            message.imageUrl!,
+                                          ),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: CachedNetworkImage(
+                                          imageUrl: message.imageUrl!,
+                                          width: 220,
+                                          height: 200,
+                                          fit: BoxFit.cover,
+                                          placeholder:
+                                              (context, url) => Container(
+                                                width: 220,
+                                                height: 200,
+                                                color: Colors.black12,
+                                                child: const Center(
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                ),
+                                              ),
+                                          errorWidget:
+                                              (context, url, error) =>
+                                                  Container(
+                                                    width: 220,
+                                                    height: 120,
+                                                    color: Colors.black12,
+                                                    child: const Center(
+                                                      child: Icon(
+                                                        Icons.broken_image,
+                                                        color: Colors.grey,
+                                                      ),
+                                                    ),
+                                                  ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    _formatTime(message.timestamp),
-                                    style: TextStyle(
-                                      color:
-                                          isMe
-                                              ? Colors.white.withOpacity(0.8)
-                                              : (isDark
-                                                  ? Colors.white60
-                                                  : const Color(0xFF9CA3AF)),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w400,
+                                    if (message.content.isNotEmpty &&
+                                        message.content != '📷 Image')
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 6),
+                                        child: Text(
+                                          message.content,
+                                          style: TextStyle(
+                                            color:
+                                                isMe
+                                                    ? Colors.white
+                                                    : (isDark
+                                                        ? Colors.white
+                                                        : const Color(
+                                                          0xFF374151,
+                                                        )),
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                      ),
+                                    const SizedBox(height: 6),
+                                  ] else ...[
+                                    Text(
+                                      message.content,
+                                      style: TextStyle(
+                                        color:
+                                            isMe
+                                                ? Colors.white
+                                                : (isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF374151)),
+                                        fontSize: 15,
+                                        height: 1.4,
+                                        fontWeight: FontWeight.w400,
+                                      ),
                                     ),
+                                    const SizedBox(height: 6),
+                                  ],
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        _formatTime(message.timestamp),
+                                        style: TextStyle(
+                                          color:
+                                              isMe
+                                                  ? Colors.white.withOpacity(
+                                                    0.8,
+                                                  )
+                                                  : (isDark
+                                                      ? Colors.white60
+                                                      : const Color(
+                                                        0xFF9CA3AF,
+                                                      )),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                      if (isMe) ...[
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          message.isRead
+                                              ? Icons.done_all_rounded
+                                              : Icons.check_rounded,
+                                          size: 14,
+                                          color:
+                                              message.isRead
+                                                  ? const Color(0xFF93C5FD)
+                                                  : Colors.white70,
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                 ],
                               ),
@@ -560,8 +900,34 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               },
             ),
           ),
+          if (_isUploadingImage)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              color: const Color(0xFF3B82F6).withOpacity(0.1),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF3B82F6),
+                    ),
+                  ),
+                  SizedBox(width: 12),
+                  Text(
+                    'Uploading image...',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF3B82F6),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(12, 12, 16, 8),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1F1F1F) : Colors.white,
               border: Border(
@@ -577,6 +943,18 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             child: SafeArea(
               child: Row(
                 children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.add_photo_alternate_outlined,
+                      color:
+                          isDark
+                              ? const Color(0xFF9CA3AF)
+                              : const Color(0xFF4B5563),
+                    ),
+                    onPressed:
+                        _isUploadingImage ? null : _showImageSourcePicker,
+                    tooltip: 'Send Image',
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _messageController,

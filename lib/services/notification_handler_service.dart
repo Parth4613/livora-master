@@ -50,7 +50,6 @@ class NotificationHandlerService {
       _messaging.onTokenRefresh.listen((newToken) {
         _fcmToken = newToken;
         debugPrint('FCM Token refreshed: $newToken');
-        // TODO: Update token in Firestore user document
       });
 
       // Handle foreground messages

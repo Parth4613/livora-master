@@ -39,6 +39,10 @@ class RazorpayMobileService implements RazorpayService {
           onSuccess(paymentId, responseOrderId, signature);
         }
       }
+    } on MissingPluginException {
+      onFailure(
+        'Payment gateway is currently supported on Android and Web devices. Support for iOS native checkout is coming soon.',
+      );
     } on PlatformException catch (e) {
       onFailure('Payment Failed: ${e.message}');
     } catch (e) {
